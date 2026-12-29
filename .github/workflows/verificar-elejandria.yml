@@ -1,0 +1,31 @@
+name: Comprobar descarga de Elejandría
+on:
+  push:
+    paths: ['.github/workflows/verificar-elejandria.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Comprobar enlaces de La Odisea y el formato PDF
+        run: |
+          python - <<'PY'
+          import requests, re
+          from urllib.parse import urljoin
+          s=requests.Session()
+          url='https://www.elejandria.com/libros/l'
+          for pattern in ['libro/la-odisea/', 'libro/descargar/', 'link_descarga_libro', None]:
+              with s.get(url,stream=True,timeout=15) as r:
+                  print(r.status_code,r.url.split('?')[0],r.headers.get('Content-Type'))
+                  r.raise_for_status()
+                  if not pattern:
+                      assert next(r.iter_content(5))==b'%PDF-'
+                      break
+                  links=re.findall(r'<a\b[^>]*href=["\x27]([^"\x27]+)["\x27][^>]*>.*?</a>',r.content.decode(),re.S|re.I)
+                  paths=[x for x in links if pattern in x]
+                  print(paths[:3])
+                  url=urljoin(url,paths[0])
+                  assert url.startswith('https://www.elejandria.com/')
+          PY
