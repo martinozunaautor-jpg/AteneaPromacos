@@ -13,25 +13,14 @@ jobs:
         run: |
           set -eu
           python - <<'PY'
-          import subprocess, re, html, time, json, zlib, base64
-          def get(path):
-           return subprocess.check_output(['curl','-fsSL','--max-time','25','https://www.elejandria.com/'+path]).decode()
-          s=get('libro/la-odisea/homero/84')
-          print(len(s),re.findall('<title>(.*?)</title>',s,re.S)[:1])
-          print([x.strip()[:320] for x in s.splitlines() if 'Descargar en PDF' in x or 'libro/descargar' in x][:4])
-          out=[]
-          for c in 'abcdefghijklmnoprstuvwyz':
-           time.sleep(1)
-           try: page=get('libros/'+c)
-           except subprocess.CalledProcessError:continue
-           if c=='a':print(len(page),[x[:250] for x in page.splitlines() if 'libro/' in x or '<title>' in x][:4])
-           matches=re.findall(r'href="(?:https?://www.elejandria.com)?/libro/([^"]+/\d+)"[^>]*>([^<>]+)</a>',page)
-           print(c,len(matches))
-           if c=='a' and not matches:break
-           for slug,title in matches:
-            if '/descargar/' not in slug:out.append([slug,html.unescape(title.strip())])
-          s=base64.b64encode(zlib.compress(json.dumps(out,ensure_ascii=False).encode(),9)).decode()
-          for i in range(0,len(s),2200):print('DATOS'+s[i:i+2200])
-          print('FIN',len(out))
-          assert len(out)>2000
+          import subprocess,re,html
+          for url in ['https://pruebat.org/biblioteca-digital','https://www.argentina.gob.ar/educacion/materiales-didacticos/clasicos-universales/autores-argentinos','https://bdebooks.com/es/','https://infolibros.org/libros-pdf-gratis/']:
+           try:
+            page=subprocess.check_output(['curl','-fsSL','--max-time','30',url]).decode()
+            print('SOURCE',url,len(page),page.lower().count('.pdf'))
+            print(re.findall('<title>(.*?)</title>',page,re.S)[:1][0][:120])
+            i=page.lower().find('.pdf')
+            if i>0:print(re.sub(r'\s+',' ',page[max(i-950,0):i+300]))
+            else:print(re.findall('href="([^"]+)"',page)[-15:][:6])
+           except Exception as e: print(str(e)[:120])
           PY
