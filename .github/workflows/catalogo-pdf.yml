@@ -28,6 +28,20 @@ jobs:
            try{let r=await fetch(url,{signal:AbortSignal.timeout(25000)});let reader=r.body.getReader(),buf=Buffer.alloc(0);while(buf.length<5){let x=await reader.read();if(x.done)break;buf=Buffer.concat([buf,x.value])}await reader.cancel();return r.ok&&buf.subarray(0,5).toString()==='%PDF-'?'PDF':String(r.status)}
            catch{return 'Error'}
           }
-          for(const u of ["https://infolibros.org/libros-pdf-gratis/","https://www.cultura.gob.ar/cultura-en-casa-libros-gratis-para-leer-on-line-o-descargar-8843/"])try{let h=await web(u);let links=[...h.matchAll(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(x=>[x[1],x[2].replace(/<[^>]+>/g,' ').trim().replace(/\s+/g,' ').slice(0,95)]);emit(u.includes('cultura')?'CULT':'INFO',links)}catch(e){console.log(e.message)}
-          console.log('Musashi',await check(base+'/libro/link_descarga_libro/1883/4602'))
+          let f=[]
+          for(let [id,num,fmt] of [["200","263","DOC"],["2752","6630","PDF"],["749","976","ePub"],["456","595","PDF"],["197","259","DOC"],["98","127","DOC"],["2458","5992","ePub"],["2695","6511","ePub"],["393","512","ePub"],["2553","6194","PDF"],["397","517","ePub"]])try{let res=await fetch(base+'/libro/link_descarga_libro/'+id+'/'+num);let rdr=res.body.getReader(),b=Buffer.from((await rdr.read()).value);await rdr.cancel();console.log(id,res.status,b.subarray(0,5).toString('hex'));if(res.ok&&b.toString('hex',0,5).startsWith(({PDF:'255044462d',DOC:'d0cf11e0',ePub:'504b0304'})[fmt]))f.push([id,num,fmt]);if([429,403].includes(res.status))break;await wait(500)}catch{}
+          emit('FORMAT',f)
+          let home='https://infolibros.org',root='/libros-pdf-gratis/',seen=new Set(),books=[],q=[root],stop=false
+          for(let path of q){if(stop||seen.has(path))continue;seen.add(path)
+          try{let res=await fetch(home+path,{signal:AbortSignal.timeout(16000)});if([403,429].includes(res.status))break
+          let h=await res.text()
+          if(path===root)console.log(h.slice(h.indexOf('https://pdf.infolibros.org')-800,h.indexOf('https://pdf.infolibros.org')+100).replace(/\s+/g,' '))
+          for(let m of h.matchAll(/href="([^"]+)"/g)){
+           let u=m[1].replace(/^https:\/\/infolibros.org/,'')
+           if(path===root&&/^\/libros-pdf-gratis\/[^/]+\/$/.test(u)&&!q.includes(u))q.push(u)
+           if(!u.startsWith('https://pdf.infolibros.org/ES/')||books.some(x=>x[0]===u))continue
+           let prev=h.slice(m.index-2600,m.index).replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]*>/g,'|').split('|').map(x=>x.trim()).filter(Boolean)
+           books.push([u,prev.slice(-4).map(x=>x.slice(0,95)),path])
+          }await wait(450)}catch{}}
+          console.log('categorias',q.length,'pdf',books.length);emit('INFOLIST',books)
           JS
