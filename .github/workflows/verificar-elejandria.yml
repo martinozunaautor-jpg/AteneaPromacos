@@ -13,14 +13,24 @@ jobs:
         run: |
           set -eu
           python - <<'PY'
-          import subprocess,re,html
-          for url in ['https://pruebat.org/biblioteca-digital','https://www.argentina.gob.ar/educacion/materiales-didacticos/clasicos-universales/autores-argentinos','https://bdebooks.com/es/','https://infolibros.org/libros-pdf-gratis/']:
+          import re,subprocess,html,json,time,zlib,base64
+          def get(url):return subprocess.check_output(['curl','-fsSL','--max-time','25',url]).decode()
+          def emit(name,obj):
+           data=base64.b64encode(zlib.compress(json.dumps(obj,ensure_ascii=False).encode(),9)).decode()
+           for i in range(0,len(data),2200):print(name+data[i:i+2200])
+          out=[]
+          for cat in ['autores-argentinos','novelas','obras-teatro','ensayos','poemas','cuentos']:
            try:
-            page=subprocess.check_output(['curl','-fsSL','--max-time','30',url]).decode()
-            print('SOURCE',url,len(page),page.lower().count('.pdf'))
-            print(re.findall('<title>(.*?)</title>',page,re.S)[:1][0][:120])
-            i=page.lower().find('.pdf')
-            if i>0:print(re.sub(r'\s+',' ',page[max(i-950,0):i+300]))
-            else:print(re.findall('href="([^"]+)"',page)[-15:][:6])
-           except Exception as e: print(str(e)[:120])
+            s=get('https://www.argentina.gob.ar/educacion/materiales-didacticos/clasicos-universales/'+cat)
+            for url,label in re.findall(r'<a href="([^"]+\.pdf)" aria-label="Descargar archivo: ([^"]+)"',s):out.append([url,html.unescape(label),cat])
+           except Exception as e:print(str(e)[:140])
+           time.sleep(.6)
+          emit('ARGDATA',out)
+          print('ARG',len(out))
+          s=get('https://pruebat.org/biblioteca-digital')
+          for k in ['<tbody','descargar','Descargar','epub','EPUB']:
+           i=s.find(k,15000)
+           if i>0:print(k,re.sub(r'\s+',' ',s[i-410:i+610])[:700])
+          s=get('https://infolibros.org/libros-pdf-gratis/')
+          print('INFO',re.findall('href="([^"]+\\.pdf)"',s)[:5])
           PY
