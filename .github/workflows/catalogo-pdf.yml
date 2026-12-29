@@ -29,25 +29,13 @@ jobs:
            catch{return 'Error'}
           }
           const s=await web(base+'/mapa-del-sitio')
-          console.log('obras',new Set([...s.matchAll(/href="[^"]*\/libro\/[^"]+\/(\d+)"/g)].map(x=>x[1])).size)
-          console.log(s.match(/<a [^>]*href="[^"]*\/libro\/[^"]+"[^>]*>[^<]+/g)?.slice(0,2))
-          const cat=new Map()
-          for(let g of ['autores-argentinos','novelas','obras-teatro','ensayos','poemas','cuentos']){
-           const html=await web(arg+'/educacion/materiales-didacticos/clasicos-universales/'+g)
-           for(let [,u,label] of html.matchAll(/href="([^"]+\.pdf)"\s+aria-label="Descargar archivo: ([^"]+)"/gi))if(u.startsWith(arg+'/sites/default/files/'))cat.set(u,[label,g])
-           await wait(500)
-          }
-          emit('ARLIST',[...cat])
-          const ele=rows.flatMap(r=>[r[5],...(r[7]||[])]).filter(u=>u?.startsWith(base+'/libro/link_descarga_libro/'))
-          await Promise.all([[...cat.keys()],ele].map(async(links,i)=>{
-           const states=[]
-           for(let u of links){
-           const result=await check(u);states.push(result)
-           if(states.length%15===0)console.log(i,states.length,states.filter(x=>x==='PDF').length)
-           if(result==='429'||states.slice(-3).join()==='403,403,403')break
-           await wait(430)
-           }
-           emit(i?'ELCHECK':'ARCHECK',states)
-           console.log('RES',i,states.length,states.filter(x=>x==='PDF').length)
-          }))
+          
+          const list=[...new Map([...s.matchAll(/href="(?:https:\/\/www.elejandria.com)?\/libro\/([^"/]+\/[^"/]+\/(\d+))"/g)].map(m=>[m[2],m[1]])).values()]
+          console.log('total',list.length,s.slice(s.indexOf('/libro/')-54,s.indexOf('/libro/')+210))
+          emit('MAPURL',list)
+          const sample=await web(base+'/libro/'+list[0])
+          console.log(sample.split('\n').filter(l=>l.includes('libro/descargar')).slice(0,3).map(x=>x.slice(0,390)))
+          const re=/<a\b[^>]*?href="[^"]*\/libro\/descargar\/[^"]+\/(\d+)\/(\d+)"[^>]*>[\s\S]*?<\/a>/gi
+          console.log('pdf',Array.from(sample.matchAll(re)).filter(m=>/pdf/i.test(m[0])).map(x=>x.slice(1)))
+          
           JS
