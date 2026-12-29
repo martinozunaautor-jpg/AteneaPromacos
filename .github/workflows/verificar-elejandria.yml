@@ -18,14 +18,38 @@ jobs:
           def emit(name,obj):
            data=base64.b64encode(zlib.compress(json.dumps(obj,ensure_ascii=False).encode(),9)).decode()
            for i in range(0,len(data),2200):print(name+data[i:i+2200])
-          page=get('https://pruebat.org/biblioteca-digital')
-          out=[]
-          for block in page.split('class="item-list"')[1:]:
-           links=re.findall(r'href="https://pruebat.org/ver-libro/([^"]+)">([^<]+)</a>',block)
-           if len(links)>=3:out.append([links[0][0]]+[html.unescape(v).strip() for k,v in links[:3]])
-          print(len(out),out[:1])
-          emit('PRUEBA',out)
-          s=get('https://infolibros.org/libros-pdf-gratis/')
-          i=s.find('https://pdf.infolibros.org/ES/Autores/Miguel')
-          print(re.sub(r'\s+',' ',s[i-540:i+380]))
+          import concurrent.futures
+          from urllib.request import urlopen, Request
+          def verify(url):
+           try:
+            with urlopen(Request(url,headers={'Range':'bytes=0-1023'}),timeout=12) as r:
+             return r.read(5)==b'%PDF-'
+           except Exception:return False
+          def validate(urls):
+           good=[]
+           for url in dict.fromkeys(urls):
+            if verify(url):good.append(url)
+            time.sleep(.45)
+           return good
+          def arg():
+           urls=[]
+           for cat in ['autores-argentinos','novelas','obras-teatro','ensayos','poemas','cuentos']:
+            try:urls.extend(re.findall(r'href="(https://www.argentina.gob.ar/sites/default/files/[^"]+\.pdf)"',get('https://www.argentina.gob.ar/educacion/materiales-didacticos/clasicos-universales/'+cat)))
+            except:pass
+           return validate(urls)
+          def info():
+           return validate(re.findall(r'href="(https://pdf.infolibros.org/[^"]+\.pdf)"',get('https://infolibros.org/libros-pdf-gratis/')))
+          def pt():
+           out=[]
+           page=get('https://pruebat.org/biblioteca-digital')
+           for path in list(dict.fromkeys(re.findall('href="https://pruebat.org/ver-libro/([^"]+)"',page)))[:50]:
+            time.sleep(1)
+            try:
+             link=re.search(r'href="(https://pruebat.org/biblioteca/descargar/pdf/[^"]+)"',get('https://pruebat.org/ver-libro/'+path))
+             if link and verify(link[1].replace(' ','%20')):out.append([path,link[1]])
+            except:pass
+           return out
+          with concurrent.futures.ThreadPoolExecutor(3) as pool:
+           for name,rows in zip(['AROK','INFOOK','PTOK'],pool.map(lambda fn:fn(),[arg,info,pt])):
+            print(name,len(rows));emit(name,rows)
           PY
