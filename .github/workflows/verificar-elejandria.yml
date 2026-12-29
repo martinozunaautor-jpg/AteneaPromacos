@@ -7,9 +7,15 @@ permissions: {}
 jobs:
   verificar:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 8
     steps:
       - name: Comprobar enlaces de La Odisea y el formato PDF
         run: |
-          curl -fLSs --max-time 45 --max-filesize 50000000 --proto '=https' --proto-redir '=https' -o libro.pdf -w '%{http_code} %{content_type}\n' 'https://www.elejandria.com/libro/link_descarga_libro/84/109'
+          set -eu
+          curl -fsSL --max-time 40 -w '%{http_code} %{url_effective}\n' -o libro.pdf https://www.elejandria.com/libro/link_descarga_libro/84/109 | cut -d'?' -f1
           test "$(head -c5 libro.pdf)" = '%PDF-'
+          for path in libros/a libro/la-odisea/homero/84; do
+            curl -sS --max-time 30 -w '%{http_code}\n' -o pagina "https://www.elejandria.com/$path"
+            grep -i -m4 -E 'href="[^"]*/libro/|<title>' pagina | cut -c1-240 || true
+            sleep 1
+          done
