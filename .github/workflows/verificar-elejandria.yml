@@ -15,19 +15,23 @@ jobs:
           python - <<'PY'
           import subprocess, re, html, time, json, zlib, base64
           def get(path):
-           return subprocess.check_output(['curl','-fsS','--max-time','25','https://www.elejandria.com/'+path]).decode()
+           return subprocess.check_output(['curl','-fsSL','--max-time','25','https://www.elejandria.com/'+path]).decode()
           s=get('libro/la-odisea/homero/84')
-          print([x.strip()[:320] for x in s.splitlines() if '/libro/descargar/' in x][:3])
+          print(len(s),re.findall('<title>(.*?)</title>',s,re.S)[:1])
+          print([x.strip()[:320] for x in s.splitlines() if 'Descargar en PDF' in x or 'libro/descargar' in x][:4])
           out=[]
           for c in 'abcdefghijklmnoprstuvwyz':
            time.sleep(1)
            try: page=get('libros/'+c)
            except subprocess.CalledProcessError:continue
-           matches=re.findall(r'<a href="https://www.elejandria.com/libro/([^"]+/\d+)"[^>]*>([^<>]+)</a>',page)
+           if c=='a':print(len(page),[x[:250] for x in page.splitlines() if 'libro/' in x or '<title>' in x][:4])
+           matches=re.findall(r'href="(?:https?://www.elejandria.com)?/libro/([^"]+/\d+)"[^>]*>([^<>]+)</a>',page)
            print(c,len(matches))
+           if c=='a' and not matches:break
            for slug,title in matches:
             if '/descargar/' not in slug:out.append([slug,html.unescape(title.strip())])
           s=base64.b64encode(zlib.compress(json.dumps(out,ensure_ascii=False).encode(),9)).decode()
           for i in range(0,len(s),2200):print('DATOS'+s[i:i+2200])
           print('FIN',len(out))
+          assert len(out)>2000
           PY
