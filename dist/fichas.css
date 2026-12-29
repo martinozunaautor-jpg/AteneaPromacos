@@ -1,0 +1,57 @@
+/* Exclusively the individual book information view; never the catalog or reader. */
+html.detail-open{overflow:hidden;overscroll-behavior:none}
+#bookDetail{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:clamp(18px,4vw,64px);padding-top:max(56px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom));border:0;border-radius:0;overflow:hidden;text-align:left;background:radial-gradient(ellipse at 13% 40%,#283b52 0,#102740 35%,#03142d 82%);color:#fff7e4;overscroll-behavior:none}
+#bookDetail::backdrop{background:#03142d}
+#bookDetail #closeDetail{position:absolute;top:max(12px,env(safe-area-inset-top));left:clamp(18px,4vw,64px);width:42px;height:42px;padding:8px;justify-content:center;color:#eee5d7;z-index:2;border-radius:50%}
+#bookDetail #closeDetail:hover,#bookDetail .detailPager button:hover,#bookDetail .detailSave:hover{background:#ffffff13}
+#bookDetail button:focus-visible,#bookDetail select:focus-visible,#bookDetail a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#detailBody{height:100%;max-width:1360px;margin:auto;display:grid;grid-template-columns:minmax(150px,34%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(12px,2.3vw,32px) clamp(24px,5vw,80px);min-height:0}
+#bookDetail .detailCover{grid-column:1;grid-row:1/4;align-self:center;justify-self:center;width:min(100%,calc((100dvh - 125px)*.649),360px);min-width:0;margin:0;box-shadow:0 20px 55px #0008}
+#bookDetail .detailIntro{grid-column:2;grid-row:1;min-width:0;align-self:start}
+#bookDetail h2{display:block;margin:0;font:clamp(27px,4.3vw,59px)/1.08 Georgia,serif;overflow-wrap:anywhere;letter-spacing:-.025em;max-height:3.25em;overflow:hidden}
+#bookDetail h2:after{display:none}
+#bookDetail .detailAuthor{margin:10px 0 8px;color:#e5cda3;font:clamp(18px,2vw,25px)/1.22 Georgia,serif;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#bookDetail .detailMeta{margin:0;font:15px/1.4 Arial,sans-serif;color:#b5c2d2;overflow-wrap:anywhere}
+#bookDetail .detailContent{grid-column:2;grid-row:2;min-width:0;min-height:0;overflow:hidden;border-top:1px solid #dfc6a43b;padding-top:clamp(10px,2vw,24px);position:relative}
+#bookDetail .detailPage{margin:0;min-width:0;overflow-wrap:anywhere}
+#bookDetail .detailPage h3{margin:0 0 12px;font:normal clamp(20px,2.5vw,31px)/1.18 Georgia,serif;color:#f0d3a0}
+#bookDetail .detailPage p{margin:0 0 10px;color:#e0e5eb;font:clamp(16px,1.45vw,21px)/1.5 Arial,sans-serif;white-space:pre-line}
+#bookDetail .detailPage a{display:block;margin:7px 0;padding:0;border:0;border-radius:0;background:none;text-align:left;color:#e7c27e;white-space:normal;text-decoration:underline;font-size:14px;line-height:1.4}
+#bookDetail .detailFooter{grid-column:2;grid-row:3;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;min-width:0}
+#bookDetail .detailActions,#bookDetail .detailPager{display:flex;align-items:center;gap:8px;min-width:0}
+#bookDetail .detailRead{height:48px;min-width:128px;justify-content:center;padding:0 25px;border-radius:999px;font-weight:bold;color:#071a31;background:linear-gradient(155deg,#f3dfb5,#cea36b)}
+#bookDetail .detailSave,#bookDetail .detailPager button{width:42px;height:42px;justify-content:center;border-radius:50%;color:#ead8b4;padding:8px}
+#bookDetail .detailSave[aria-pressed=true] svg{fill:currentColor}
+#bookDetail .detailPager button:disabled{opacity:.25;cursor:default}
+#bookDetail .detailPager output{font:14px Arial;color:#b5c2d2;white-space:nowrap;min-width:42px;text-align:center}
+#bookDetail .detailEdition{display:block;margin-top:8px;max-width:100%;width:auto;padding:4px 0;font-size:14px;color:#b5c2d2}
+#bookDetail .detailEdition option{background:#03142d}
+@media(max-width:700px) and (orientation:portrait){
+ #bookDetail{padding:54px 19px max(14px,env(safe-area-inset-bottom))}
+ #bookDetail #closeDetail{left:13px}
+ #detailBody{grid-template-columns:100px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:16px}
+ #bookDetail .detailCover{grid-column:1;grid-row:1;width:100%;align-self:start}
+ #bookDetail .detailIntro{grid-column:2;grid-row:1}
+ #bookDetail h2{font-size:clamp(22px,6.1vw,34px)}
+ #bookDetail .detailAuthor{font-size:17px;margin:6px 0}
+ #bookDetail .detailMeta{font-size:13px}
+ #bookDetail .detailContent,#bookDetail .detailFooter{grid-column:1/-1}
+ #bookDetail .detailContent{padding-top:12px}
+ #bookDetail .detailPage p{font-size:16px;line-height:1.45}
+ #bookDetail .detailRead{min-width:100px;padding:0 20px}
+}
+@media(max-height:450px) and (orientation:landscape){
+ #bookDetail{padding:42px 18px 10px}
+ #bookDetail #closeDetail{top:2px;left:12px;height:36px;width:36px}
+ #detailBody{grid-template-columns:minmax(90px,25%) minmax(0,1fr);gap:8px 22px}
+ #bookDetail .detailCover{width:min(100%,calc((100dvh - 64px)*.649))}
+ #bookDetail h2{font-size:clamp(20px,3.6vw,32px);max-height:2.2em}
+ #bookDetail .detailAuthor{font-size:15px;margin:4px 0;-webkit-line-clamp:1}
+ #bookDetail .detailMeta,#bookDetail .detailEdition{font-size:12px;line-height:1.2;margin:0}
+ #bookDetail .detailContent{padding-top:7px}
+ #bookDetail .detailPage h3{font-size:18px;margin-bottom:5px}
+ #bookDetail .detailPage p{font-size:14px;line-height:1.35;margin-bottom:4px}
+ #bookDetail .detailRead{height:36px}
+ #bookDetail .detailPager button,#bookDetail .detailSave{width:36px;height:36px}
+}
+@media(max-height:570px) and (orientation:portrait){#detailBody{gap:9px;grid-template-columns:70px minmax(0,1fr)}#bookDetail h2{font-size:21px;max-height:2.2em}#bookDetail .detailAuthor{font-size:14px;-webkit-line-clamp:1}#bookDetail .detailMeta{font-size:12px}#bookDetail .detailRead{height:40px}}

@@ -29,7 +29,7 @@ function cover({t,a,p,id}){
  return c
 }
 function card(b){
- let e=el('button','','card');e.title=b.t;e.append(cover(b),el('strong',b.t),el('em',b.a));if(b.drive)e.append(el('span',b.format.toUpperCase()+' · Drive','pending'));else if(b.format==='doc')e.append(el('span','Descarga DOC','pending'));e.onclick=()=>openReading(mode==='arg'?{...b,edition:'ar',direct:b.ar[0],format:'pdf'}:mode==='info'||b.source==='InfoLibros'?{...b,edition:'info',direct:b.info[0],format:'pdf'}:b);return e
+ let e=el('button','','card');e.title=b.t;e.append(cover(b),el('strong',b.t),el('em',b.a));if(b.drive)e.append(el('span',b.format.toUpperCase()+' · Drive','pending'));else if(b.format==='doc')e.append(el('span','Descarga DOC','pending'));e.onclick=()=>showDetail(mode==='arg'?{...b,edition:'ar',direct:b.ar[0],format:'pdf'}:mode==='info'||b.source==='InfoLibros'?{...b,edition:'info',direct:b.info[0],format:'pdf'}:b,e);return e
 }
 function shelf(title,items,grid=false){
  let sec=el('section'),bar=el('div','','bar'),rail=el('div','',grid?'grid':'rail'),all=el('button','Ver todos'),i=0
