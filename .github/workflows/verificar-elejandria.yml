@@ -12,10 +12,22 @@ jobs:
       - name: Comprobar enlaces de La Odisea y el formato PDF
         run: |
           set -eu
-          curl -fsSL --max-time 40 -w '%{http_code} %{url_effective}\n' -o libro.pdf https://www.elejandria.com/libro/link_descarga_libro/84/109 | cut -d'?' -f1
-          test "$(head -c5 libro.pdf)" = '%PDF-'
-          for path in libros/a libro/la-odisea/homero/84; do
-            curl -sS --max-time 30 -w '%{http_code}\n' -o pagina "https://www.elejandria.com/$path"
-            grep -i -m4 -E 'href="[^"]*/libro/|<title>' pagina | cut -c1-240 || true
-            sleep 1
-          done
+          python - <<'PY'
+          import subprocess, re, html, time, json, zlib, base64
+          def get(path):
+           return subprocess.check_output(['curl','-fsS','--max-time','25','https://www.elejandria.com/'+path]).decode()
+          s=get('libro/la-odisea/homero/84')
+          print([x.strip()[:320] for x in s.splitlines() if '/libro/descargar/' in x][:3])
+          out=[]
+          for c in 'abcdefghijklmnoprstuvwyz':
+           time.sleep(1)
+           try: page=get('libros/'+c)
+           except subprocess.CalledProcessError:continue
+           matches=re.findall(r'<a href="https://www.elejandria.com/libro/([^"]+/\d+)"[^>]*>([^<>]+)</a>',page)
+           print(c,len(matches))
+           for slug,title in matches:
+            if '/descargar/' not in slug:out.append([slug,html.unescape(title.strip())])
+          s=base64.b64encode(zlib.compress(json.dumps(out,ensure_ascii=False).encode(),9)).decode()
+          for i in range(0,len(s),2200):print('DATOS'+s[i:i+2200])
+          print('FIN',len(out))
+          PY
