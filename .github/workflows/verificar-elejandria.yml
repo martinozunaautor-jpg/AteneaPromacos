@@ -22,15 +22,14 @@ jobs:
           for cat in ['autores-argentinos','novelas','obras-teatro','ensayos','poemas','cuentos']:
            try:
             s=get('https://www.argentina.gob.ar/educacion/materiales-didacticos/clasicos-universales/'+cat)
-            for url,label in re.findall(r'<a href="([^"]+\.pdf)" aria-label="Descargar archivo: ([^"]+)"',s):out.append([url,html.unescape(label),cat])
+            print(cat,s.count('.pdf'),repr(s[s.find('.pdf')-85:s.find('.pdf')+65]))
+            for url,label in re.findall(r'<a href="([^"]+\.pdf)" aria-label="Descargar archivo: ([^"]+)"',re.sub(r'\s+',' ',s)):out.append([url,html.unescape(label),cat])
            except Exception as e:print(str(e)[:140])
            time.sleep(.6)
           emit('ARGDATA',out)
           print('ARG',len(out))
-          s=get('https://pruebat.org/biblioteca-digital')
-          for k in ['<tbody','descargar','Descargar','epub','EPUB']:
-           i=s.find(k,15000)
-           if i>0:print(k,re.sub(r'\s+',' ',s[i-410:i+610])[:700])
+          pr=get('https://pruebat.org/ver-libro/arte-de-amar/9d2153ab4e7f4e11d9a33b4527eb0589L9')
+          print([x.strip()[:205] for x in pr.splitlines() if '.pdf' in x or 'descargar' in x.lower()][:6])
           s=get('https://infolibros.org/libros-pdf-gratis/')
-          print('INFO',re.findall('href="([^"]+\\.pdf)"',s)[:5])
+          emit('INFODATA',list(dict.fromkeys(re.findall('href="([^"]+\\.pdf)"',s))))
           PY
