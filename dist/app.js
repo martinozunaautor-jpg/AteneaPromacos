@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),main=$('main'),q=$('input'),genre=$('select'),modal=$('dialog'),save=$('#save')
+const $=s=>document.querySelector(s),main=$('main'),q=$('input'),genre=$('select')
 let books=[],mode='home',list=new Set(),groups=[],featured=[]
 try{list=new Set(JSON.parse(localStorage.atenea||'[]'))}catch{}
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -13,21 +13,8 @@ function cover({t,a,p,id}){
  c.append(el('b',a),el('span',t),el('i',['❦','✧','☽','✵'][id%4]))}
  return c
 }
-function show(b){
- let info=$('#info'),direct=b.u.includes('/libro/')
- info.replaceChildren(cover(b),el('h2',b.t),el('p',[b.a,b.g].filter(Boolean).join(' · ')))
- if(b.u){
- let link=el('a',direct?'Abrir libro en Elejandría':'Buscar en el índice de Elejandría')
- link.href=b.u+(direct?'':'#:~:text='+encodeURIComponent(b.t.toUpperCase()));link.target='_blank';link.rel='noopener'
- info.append(link)
- }else info.append(el('p','Ficha de catálogo. Todavía no hay un archivo de lectura vinculado.'))
- const update=()=>save.textContent=list.has(b.key)?'Quitar de mi lista':'Guardar en mi lista'
- update();save.onclick=()=>{list.has(b.key)?list.delete(b.key):list.add(b.key);try{localStorage.atenea=JSON.stringify([...list])}catch{}update();if(mode==='saved')render()}
- modal.showModal()
-}
-$('#close').onclick=()=>modal.close()
 function card(b){
- let e=el('button','','card');e.title=b.t;e.append(cover(b),el('strong',b.t),el('em',b.a||'Ficha de catálogo'));e.onclick=()=>show(b);return e
+ let e=el('button','','card');e.title=b.t;e.append(cover(b),el('strong',b.t),el('em',b.a));if(!b.direct)e.append(el('span','Por verificar','pending'));e.onclick=()=>openReading(b);return e
 }
 function shelf(title,items,grid=false){
  let sec=el('section'),bar=el('div','','bar'),rail=el('div','',grid?'grid':'rail'),all=el('button','Ver todos'),i=0
@@ -38,7 +25,7 @@ function shelf(title,items,grid=false){
  else{
  all.onclick=()=>{if(title==='Clásicos imprescindibles'){mode='featured';genre.value=''}else genre.value=title;render()}
  bar.append(all)
- for(let d of [-1,1]){let btn=el('button');btn.setAttribute('aria-label',d<0?'Anterior':'Siguiente');btn.innerHTML='<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';if(d>0)btn.style.transform='rotate(180deg)';btn.onclick=()=>{if(d>0&&i<items.length)fill();rail.scrollBy({left:d*rail.clientWidth*.91,behavior:'smooth'})};bar.append(btn)}
+ for(let d of [-1,1]){let btn=el('button');btn.setAttribute('aria-label',d<0?'Anterior':'Siguiente');btn.innerHTML='<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';if(d>0)btn.style.transform='rotate(180deg)';btn.onclick=()=>{if(d>0&&i<items.length)fill();rail.scrollBy({left:d*rail.clientWidth*.91,behavior:'smooth'})};if(items.length>7||matchMedia("(max-width:1000px)").matches)bar.append(btn)}
  rail.onscroll=()=>{if(rail.scrollLeft+rail.clientWidth*2>=rail.scrollWidth&&i<items.length)fill()}
  }
  fill()
@@ -49,15 +36,15 @@ function render(){
  document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',mode===e.id&&!genre.value))
  if(mode==='home'&&!genre.value&&!q.value.trim()){
  shelf('Clásicos imprescindibles',featured)
- for(let g of groups)shelf(g,books.filter(b=>b.g===g))
+ for(let g of groups){let verified=books.filter(b=>b.g===g&&b.direct);if(verified.length)shelf(g,verified)}
  return}
- let data=(mode==='featured'?featured:books).filter(b=>(mode!=='saved'||list.has(b.key))&&(mode!=='ele'||b.u)&&(!genre.value||genre.value===b.g)&&search.every(w=>b.key.includes(w)))
+ let data=(mode==='featured'?featured:books).filter(b=>(mode!=='saved'||list.has(b.key))&&(mode!=='ele'||b.u.includes('elejandria.com'))&&(!genre.value||genre.value===b.g)&&search.every(w=>b.key.includes(w)))
  if(data.length)shelf(genre.value||({saved:'Mi lista',ele:'Elejandría',featured:'Clásicos imprescindibles'}[mode]||'Resultados'),data,true)
  else main.append(el('p',mode==='saved'&&!list.size?'Abrí una portada para guardar tu primer libro.':'No hay coincidencias. Probá con otro título o autor.'))
 }
 fetch('libros.json').then(r=>r.json()).then(rows=>{
- books=rows.map(([t,a,u,p,g],id)=>({t,a,u,p,g,id,key:norm(t+' '+a)}))
- featured=[0,1,2,4,3,8,11,5,6,7,9,10].map(i=>books[i]).concat(books.slice(12,53))
+ books=rows.map(([t,a,u,p,g],id)=>({t,a,u,p,g,id,key:norm(t+' '+a),direct:rows[id][5],source:rows[id][6]})).filter(b=>b.u).sort((a,b)=>Number(!!b.direct)-Number(!!a.direct))
+ featured=[0,1,2,4,3,8,11,5,6,7,9,10].map(i=>books[i]).concat(books.filter(b=>b.p<0&&b.direct&&b.id<53))
  groups=[...new Set(books.map(b=>b.g))]
  groups.sort((a,b)=>a.localeCompare(b,'es')).forEach(g=>genre.add(new Option(g,g)))
  groups=['Romance','Misterio y terror','Épica',...groups.filter(g=>!['Romance','Misterio y terror','Épica'].includes(g))]
