@@ -12,44 +12,8 @@ jobs:
       - name: Comprobar enlaces de La Odisea y el formato PDF
         run: |
           set -eu
-          python - <<'PY'
-          import re,subprocess,html,json,time,zlib,base64
-          def get(url):return subprocess.check_output(['curl','-fsSL','--max-time','25',url]).decode()
-          def emit(name,obj):
-           data=base64.b64encode(zlib.compress(json.dumps(obj,ensure_ascii=False).encode(),9)).decode()
-           for i in range(0,len(data),2200):print(name+data[i:i+2200])
-          import concurrent.futures
-          from urllib.request import urlopen, Request
-          def verify(url):
-           try:
-            with urlopen(Request(url,headers={'Range':'bytes=0-1023'}),timeout=12) as r:
-             return r.read(5)==b'%PDF-'
-           except Exception:return False
-          def validate(urls):
-           good=[]
-           for url in dict.fromkeys(urls):
-            if verify(url):good.append(url)
-            time.sleep(.45)
-           return good
-          def arg():
-           urls=[]
-           for cat in ['autores-argentinos','novelas','obras-teatro','ensayos','poemas','cuentos']:
-            try:urls.extend(re.findall(r'href="(https://www.argentina.gob.ar/sites/default/files/[^"]+\.pdf)"',get('https://www.argentina.gob.ar/educacion/materiales-didacticos/clasicos-universales/'+cat)))
-            except:pass
-           return validate(urls)
-          def info():
-           return validate(re.findall(r'href="(https://pdf.infolibros.org/[^"]+\.pdf)"',get('https://infolibros.org/libros-pdf-gratis/')))
-          def pt():
-           out=[]
-           page=get('https://pruebat.org/biblioteca-digital')
-           for path in list(dict.fromkeys(re.findall('href="https://pruebat.org/ver-libro/([^"]+)"',page)))[:50]:
-            time.sleep(1)
-            try:
-             link=re.search(r'href="(https://pruebat.org/biblioteca/descargar/pdf/[^"]+)"',get('https://pruebat.org/ver-libro/'+path))
-             if link and verify(link[1].replace(' ','%20')):out.append([path,link[1]])
-            except:pass
-           return out
-          with concurrent.futures.ThreadPoolExecutor(3) as pool:
-           for name,rows in zip(['AROK','INFOOK','PTOK'],pool.map(lambda fn:fn(),[arg,info,pt])):
-            print(name,len(rows));emit(name,rows)
-          PY
+          node --input-type=module <<'JS'
+          for (let url of ['https://www.argentina.gob.ar/sites/default/files/algo_muy_grave_marquez.pdf','https://pdf.infolibros.org/ES/aldus/orgullo-y-prejuicio-jane-austen.pdf','https://www.elejandria.com/libro/link_descarga_libro/84/109','https://pruebat.org/biblioteca/descargar/pdf/Arte-de-amar.pdf']) {
+           try {let r=await fetch(url,{signal:AbortSignal.timeout(15000)});let reader=r.body.getReader();let d=await reader.read(); console.log(url,r.status,r.headers.get("content-type"),Buffer.from(d.value).subarray(0,5).toString());await reader.cancel()} catch(e){console.log(String(e))}
+          }
+          JS
