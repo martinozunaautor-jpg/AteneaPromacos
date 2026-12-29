@@ -28,21 +28,6 @@ jobs:
            try{let r=await fetch(url,{signal:AbortSignal.timeout(25000)});let reader=r.body.getReader(),buf=Buffer.alloc(0);while(buf.length<5){let x=await reader.read();if(x.done)break;buf=Buffer.concat([buf,x.value])}await reader.cancel();return r.ok&&buf.subarray(0,5).toString()==='%PDF-'?'PDF':String(r.status)}
            catch{return 'Error'}
           }
-          const s=await web(base+'/mapa-del-sitio')
-          
-          const list=[...new Map([...s.matchAll(/href="(?:https:\/\/www.elejandria.com)?\/libro\/([^"/]+\/[^"/]+\/(\d+))"/g)].map(m=>[m[2],m[1]])).values()]
-          const re=/<a\b[^>]*?href="[^"]*\/libro\/descargar\/[^"]+\/(\d+)\/(\d+)"[^>]*>[\s\S]*?<\/a>/gi
-          
-          if(list.length<2000)throw Error('Mapa incompleto')
-          let found={}
-          if(await check(base+'/libro/link_descarga_libro/1883/4602')==='PDF')found[1883]='4602'
-          for(let path of list.filter(x=>[98,197,200,393,397,456,696,749,906,2458,2553,2695,2710,2714,2752].includes(+x.split('/').pop()))){
-           const id=path.split('/').pop(),r=await fetch(base+'/libro/'+path.replaceAll('&#039;',"'"))
-           if([403,429].includes(r.status))break
-           const html=await r.text(),m=[...html.matchAll(re)]
-           console.log(id,r.status,m.map(x=>x[2]+' '+x[0].replace(/<[^>]+>/g,'').trim().slice(0,25)).join(','))
-           for(let x of m.filter(x=>/pdf/i.test(x[0]))){if(await check(base+'/libro/link_descarga_libro/'+id+'/'+x[2])==='PDF'){found[id]=x[2];break}}
-           await wait(450)
-          }
-          emit('RETRY',[found])
+          for(const u of ["https://infolibros.org/libros-pdf-gratis/","https://www.cultura.gob.ar/cultura-en-casa-libros-gratis-para-leer-on-line-o-descargar-8843/"])try{let h=await web(u);let links=[...h.matchAll(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(x=>[x[1],x[2].replace(/<[^>]+>/g,' ').trim().replace(/\s+/g,' ').slice(0,95)]);emit(u.includes('cultura')?'CULT':'INFO',links)}catch(e){console.log(e.message)}
+          console.log('Musashi',await check(base+'/libro/link_descarga_libro/1883/4602'))
           JS
