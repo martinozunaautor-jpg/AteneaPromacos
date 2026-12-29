@@ -90,6 +90,69 @@ async function pdfBook(raw){
  }}
 }
 
+const ext=n=>n.split('.').pop().toLowerCase(),numeric=new Intl.Collator('es',{numeric:true})
+function asURL(bytes,type){return new Promise((resolve,reject)=>{let f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(new Blob([bytes],{type}))})}
+function txtBook(str){
+ if(str.length>8000000)throw Error();const c=document.createElement('canvas');c.width=900;c.height=1380;
+ const g=c.getContext('2d');g.font='36px Georgia';const lines=[];
+ for(const p of str.replace(/\r/g,'').split(/\n+/)){
+ let line='';for(let w of p.trim().split(/\s+/)){if(line&&g.measureText(line+' '+w).width>794){lines.push(line);line=''}line+=(line?' ':'')+w}
+ if(line)lines.push(line)
+ }
+ if(!lines.length)throw Error('Vacío');
+ return {count:Math.ceil(lines.length/24),get(i){
+ g.fillStyle='#f8f4e9';g.fillRect(0,0,900,1380);g.fillStyle='#201f1c';
+ const part=lines.slice(24*(i-1),24*i);part.forEach((s,j)=>g.fillText(s,53,78+j*53,795));
+ return [c.toDataURL('image/webp',.93),part.join(' ')]
+ }}
+}
+function docText(s){
+ const doc=new DOMParser().parseFromString(s,'application/xml');
+ if(doc.querySelector('parsererror'))return s.replace(/<(script|style|head)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<\/(p|h\d|div)>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
+ for(const t of doc.querySelectorAll('script,style,head'))t.remove();
+ for(const t of doc.querySelectorAll('p,div,br,h1,h2,h3,li'))t.append('\n');
+ return doc.documentElement.textContent
+}
+function pics(names,get){
+ names=names.filter(n=>!n.includes('__MACOSX')&&/\.(png|jpe?g|webp|gif|avif)$/i.test(n)).sort(numeric.compare);
+ if(!names.length)throw Error();
+ return {count:names.length,async get(i){const name=names[i-1];return [await asURL(await get(name),'image/'+ext(name).replace(/^jpg$/,'jpeg')),'']}}
+}
+async function archiveBook(raw,format,level=0){
+ if(level>2)throw Error();
+ const hdr=new Uint8Array(raw,0,Math.min(5,raw.byteLength));
+ const offset=new TextDecoder().decode(new Uint8Array(raw,0,Math.min(1024,raw.byteLength))).indexOf('%PDF-');
+ if(offset===0||format==='pdf'&&offset>0)return pdfBook(offset?raw.slice(offset):raw);
+ if(hdr[0]===80&&hdr[1]===75){
+ const zip=await JSZip.loadAsync(raw);
+ if(Object.keys(zip.files).length>10000||Object.values(zip.files).reduce((a,b)=>a+(b._data?.uncompressedSize||0),0)>150000000)throw Error();
+ const files=Object.keys(zip.files).filter(s=>!zip.files[s].dir);
+ const read=n=>zip.file(n).async('string');
+ if(zip.file('word/document.xml')){
+ const doc=new DOMParser().parseFromString(await read('word/document.xml'),'application/xml');
+ return txtBook([...doc.getElementsByTagNameNS('*','p')].map(p=>p.textContent).join('\n'))
+ }
+ if(zip.file('META-INF/container.xml')){
+ const parse=async n=>new DOMParser().parseFromString(await read(n),'application/xml');
+ const opf=(await parse('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path');
+ const info=await parse(opf),map=new Map([...info.querySelectorAll('manifest item')].map(n=>[n.id,n.getAttribute('href')]));
+ let length=0;const parts=[];
+ for(const n of info.querySelectorAll('spine itemref')){
+ const file=map.get(n.getAttribute('idref'));if(!file)continue;
+ const p=decodeURIComponent(new URL(file,'https://book.invalid/'+opf).pathname.slice(1));
+ if(zip.file(p)){const text=docText(await read(p));if((length+=text.length)>8000000)throw Error();parts.push(text)}
+ }
+ if(parts.join('').trim())return txtBook(parts.join('\n'))
+ }
+ const inner=files.find(n=>/\.(epub|pdf|txt|html?|docx)$/i.test(n));
+ if(inner)return archiveBook(await zip.file(inner).async('arraybuffer'),ext(inner),level+1);
+ return pics(files,name=>zip.file(name).async('uint8array'))
+ }
+ if(!['txt','htm','html'].includes(format))throw Error();
+ let str=new TextDecoder().decode(raw);if(str.includes('�'))str=new TextDecoder('windows-1252').decode(raw);
+ return txtBook(format==='txt'?str:docText(str));
+}
+
 let activeFile,request,downloadBusy=false,progressKey='',copy=null
 const rendered=new Map()
 function clearFile(){
@@ -358,13 +421,13 @@ function leaveReader(){
 function savePDF(){
  if(!copy)return
  const a=document.createElement('a'),url=URL.createObjectURL(copy)
- a.href=url;a.download=works[kind].name.replace(/[\\/]/g,'-')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ a.href=url;a.download=works[kind].name.replace(/[\\/]/g,'-')+'.'+works[kind].format;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 el('savePDF').onclick=savePDF
 window.addEventListener('popstate',()=>{if(!work.hidden)leaveReader()})
 async function openWhole(b,local=null){
  clearFile();silence();copy=null
- kind=b.key;progressKey=kind;works[kind]={type:'book',name:b.t}
+ kind=b.key;progressKey=kind+(b.edition?':'+b.edition:'');works[kind]={type:'book',name:b.t,format:b.format||'pdf'}
  const mark=el('mark');mark.hidden=!!local;const sync=()=>{mark.setAttribute('aria-pressed',String(list.has(b.key)));mark.title=list.has(b.key)?'Quitar de mi lista':'Guardar en mi lista'};sync();mark.onclick=()=>{list.has(b.key)?list.delete(b.key):list.add(b.key);try{localStorage.atenea=JSON.stringify([...list])}catch{}sync();if(mode==='saved')render()}
  if(work.hidden){position=scrollY;history.pushState({library:true},'','#lectura');catalog.hidden=true;work.hidden=false;expanded.enter(work,true)}
  const token=++version;request=new AbortController();const signal=request.signal
@@ -377,32 +440,33 @@ async function openWhole(b,local=null){
  function option(text,fn){const button=document.createElement('button');button.textContent=text;button.onclick=fn;loader.append(button)}
  try{
   let blob=local,cache
-  const cacheKey='/pdf-guardado/'+encodeURIComponent(kind)
-  if(!local&&window.caches){
+  const cacheKey='/pdf-guardado/'+encodeURIComponent(progressKey+'|'+(b.direct||b.u||''))
+  if(!local&&!b.drive&&window.caches){
    try{cache=await caches.open('atenea-lecturas-v1');const cached=await cache.match(cacheKey);if(cached)blob=await cached.blob()}catch{}
   }
   requireActive(signal)
   if(!blob){
-   const result=await fetch('/api/libro/'+b.id,{signal})
+   const result=await fetch(b.drive?b.direct:'/api/libro/'+b.id+(b.edition?'?fuente='+b.edition:''),{signal})
    if(!result.ok)throw Error()
    const total=Number(result.headers.get('content-length')),stream=result.body.getReader(),parts=[]
    let size=0
-   while(true){const {done,value}=await stream.read();if(done)break;parts.push(value);size+=value.length
+   while(true){const {done,value}=await stream.read();if(done)break;parts.push(value);size+=value.length;if(size>180000000){await stream.cancel();throw Error()}
     if(total){meter.value=size/total;note.textContent='Cargando obra… '+Math.floor(size/total*100)+' %'}
     else note.textContent='Cargando obra… '+(size/1048576).toFixed(1)+' MB'
    }
-   blob=new Blob(parts,{type:'application/pdf'})
+   blob=new Blob(parts,{type:b.format&&b.format!=='pdf'?'application/octet-stream':'application/pdf'})
   }
-  if(await blob.slice(0,5).text()!=='%PDF-')throw Error()
+  const header=await blob.slice(0,5).text(),fmt=b.format||'pdf'
+  if(fmt==='pdf'&&header!=='%PDF-'||['zip','cbz','epub','docx'].includes(fmt)&&!header.startsWith('PK'))throw Error()
   requireActive(signal);copy=blob;el('savePDF').disabled=false;note.textContent='Preparando lectura…'
-  const book=await pdfBook(await blob.arrayBuffer()).catch(err=>{cache?.delete(cacheKey).catch(()=>{});throw err})
-  if(signal.aborted||token!==version){book.close();return}
+  const book=await archiveBook(await blob.arrayBuffer(),fmt).catch(err=>{cache?.delete(cacheKey).catch(()=>{});throw err})
+  if(signal.aborted||token!==version){book.close?.();return}
   activeFile=book;let first=1
   if(cache&&!local)cache.put(cacheKey,new Response(blob)).then(async()=>{
    const keys=await cache.keys()
    for(const old of keys.slice(0,-8))await cache.delete(old)
   }).catch(()=>{})
-  try{first=Number(localStorage.getItem('atenea:pagina:'+kind))||1}catch{}
+  try{first=Number(localStorage.getItem('atenea:pagina:'+progressKey))||1}catch{}
   const i=Math.min(book.count,Math.max(1,first)),data=await decodePage(book,i)
   requireActive(signal);rendered.set(i,Promise.resolve(data))
   setSpread(wide()&&book.count>1&&data.img.naturalWidth<data.img.naturalHeight)
@@ -410,16 +474,17 @@ async function openWhole(b,local=null){
   downloadBusy=false;work.classList.remove('downloading');work.classList.add('quiet');show(i)
  }catch{
   if(signal.aborted)return
-  meter.remove();note.textContent=copy?'Esta edición no se puede mostrar en el lector.':'No se pudo abrir esta edición.'
-  if(copy||b.direct)option('Descargar en el dispositivo',()=>{if(copy)savePDF();else{const a=document.createElement('a');a.href=b.direct;a.download=b.t+'.pdf';a.rel='noreferrer';a.click()}})
+  meter.remove();note.textContent=copy?'Esta edición no se puede mostrar en el lector.':b.drive?'Drive no entregó el archivo. Si ya lo tenés, abrilo desde el dispositivo.':'No se pudo abrir esta edición.'
+  if(copy||b.direct&&!b.drive)option('Descargar en el dispositivo',()=>{if(copy)savePDF();else{const a=document.createElement('a');a.href=b.direct;a.download=b.t+'.'+(b.format||'pdf');a.rel='noreferrer';a.click()}})
   option('Abrir desde el dispositivo',()=>{
-   const input=document.createElement('input');input.type='file';input.accept='.pdf,application/pdf'
-   input.onchange=()=>{const f=input.files[0];if(f)openWhole({key:'device:'+f.size+'-'+f.lastModified,t:f.name.replace(/\.pdf$/i,'')},f)}
+   const input=document.createElement('input');input.type='file';input.accept='.pdf,.epub,.zip,.cbz,.docx,.txt'
+   input.onchange=()=>{const f=input.files[0];if(f)openWhole({key:'device:'+f.size+'-'+f.lastModified,format:ext(f.name),t:f.name.replace(/\.\w+$/i,'')},f)}
    input.click()
   })
   option('Reintentar lectura',()=>openWhole(b,local))
  }
 }
 window.openReading=b=>openWhole(b)
+el('localFile').onchange=e=>{const f=e.target.files[0];if(f)openWhole({key:'device:'+f.size+'-'+f.lastModified,format:ext(f.name),t:f.name.replace(/\.\w+$/i,'')},f);e.target.value=''}
 window.addEventListener('pagehide',silence)
 })()

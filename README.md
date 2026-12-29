@@ -13,3 +13,9 @@ Cada fila de `dist/libros.json` contiene título, autor, origen, portada, géner
 ## Pruebas
 
 Ejecutá `node tests.mjs` para las pruebas sin conexión. La opción `--online` comprueba archivos externos. PDF.js incluye la licencia Apache 2.0 en `dist/LICENSE-PDFJS.txt`.
+
+## Colecciones personales
+
+El lector admite PDF, EPUB de texto, DOCX, TXT y archivos ZIP o CBZ compatibles. Los DOC antiguos se ofrecen para descarga. El botón para abrir archivos del dispositivo funciona sin enviar el contenido al servidor.
+
+El despliegue público omite las colecciones personales. JSZip 3.10.1 incluye su aviso de licencia en dist/jszip.min.js.

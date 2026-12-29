@@ -27,7 +27,7 @@ export async function resolve([title,author,source,,,direct]){
    path=unique.find(u=>plain(u.split('/')[3])===tokens||plain(u.split('/')[3].split('-').reverse().join(' '))===tokens)
   }else path=unique[0]
  }
- const id=path?.match(/^\/libro\/[\w-]+\/[\w-]+\/(\d+)\/?$/)?.[1]
+ const id=path?.match(/^\/libro\/[^/?#]+\/[^/?#]+\/(\d+)\/?$/)?.[1]
  if(!id)throw Error('Obra sin identificar')
  let file=known[id]
  if(!file){
@@ -44,8 +44,12 @@ export async function handle(request,catalog){
  const url=new URL(request.url),m=url.pathname.match(/^\/api\/libro\/(\d+)$/)
  const row=m&&catalog[Number(m[1])]
  if(!row?.[2]||!/^https:\/\/(www\.elejandria\.com|www\.argentina\.gob\.ar|pruebat\.org|pdf\.infolibros\.org)\//.test(row[2])||request.method!=='GET')return new Response(null,{status:404})
- const candidates=[row,...(row[7]||[]).map(u=>[row[0],row[1],u,-1,row[4],u.includes('/ver-libro/')?null:u])]
+ let candidates=[row,...(row[7]||[]).map(u=>[row[0],row[1],u,-1,row[4],u.includes('/ver-libro/')?null:u])]
+ if(url.searchParams.get('fuente')==='ar')candidates=candidates.filter(x=>x[5]?.startsWith('https://www.argentina.gob.ar/sites/default/files/'))
+ if(url.searchParams.get('fuente')==='info')candidates=candidates.filter(x=>x[5]?.startsWith('https://pdf.infolibros.org/'))
+ if(!candidates.length)return new Response(null,{status:404})
  for(const candidate of candidates)try{
+  const fmt=candidate[8]||'pdf'
   const address=await resolve(candidate)
   let response
   for(let next=address,i=0;i<5;i++){
@@ -55,13 +59,15 @@ export async function handle(request,catalog){
    if(![301,302,303,307,308].includes(response.status))break
    next=new URL(response.headers.get('location'),next).href
   }
-  if(response.status!==200||Number(response.headers.get('content-length'))>80000000)throw Error('PDF no disponible')
+  if(response.status!==200||Number(response.headers.get('content-length'))>180000000)throw Error('PDF no disponible')
   const reader=response.body.getReader(),chunks=[]
   let total=0
   while(total<5){const {done,value}=await reader.read();if(done)break;chunks.push(value);total+=value.length}
-  if(await new Blob(chunks).slice(0,5).text()!=='%PDF-'){await reader.cancel();throw Error('No es PDF')}
-  const body=new ReadableStream({start(c){for(const b of chunks)c.enqueue(b)},async pull(c){const {done,value}=await reader.read();if(done)c.close();else if((total+=value.length)>80000000){await reader.cancel();c.error(Error('Tamaño excedido'))}else c.enqueue(value)},cancel(){return reader.cancel()}})
-  return new Response(body,{headers:{'Content-Type':'application/pdf','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(row[0]+'.pdf'),'Cache-Control':'private,max-age=86400','X-Content-Type-Options':'nosniff'}})
+  const head=new Uint8Array(await new Blob(chunks).slice(0,5).arrayBuffer())
+  const magic={pdf:[37,80,68,70,45],epub:[80,75,3,4],doc:[208,207,17,224]}
+  if(!magic[fmt]?.every((x,i)=>x===head[i])){await reader.cancel();throw Error('No es PDF')}
+  const body=new ReadableStream({start(c){for(const b of chunks)c.enqueue(b)},async pull(c){const {done,value}=await reader.read();if(done)c.close();else if((total+=value.length)>180000000){await reader.cancel();c.error(Error('Tamaño excedido'))}else c.enqueue(value)},cancel(){return reader.cancel()}})
+  return new Response(body,{headers:{'Content-Type':({pdf:'application/pdf',epub:'application/epub+zip',doc:'application/msword'})[fmt],'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(row[0]+'.'+fmt),'Cache-Control':'private,max-age=86400','X-Content-Type-Options':'nosniff'}})
  }catch{}
  return new Response('El archivo no está disponible ahora.',{status:503,headers:{'Cache-Control':'no-store'}})
 }
