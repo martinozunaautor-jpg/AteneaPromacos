@@ -2,6 +2,10 @@
 
 ¡Hola, colega! Este directorio reúne el inventario, las fuentes y el estado vigente para retomar Atenea.
 
+## Corrección de portadas — 30/12/2026
+- Martín pidió reproducir la referencia visual: siete botones superiores y filas horizontales de portadas con título y autor, no filas vacías. Se publicaron 42 portadas de muestra (seis por categoría), basadas en los títulos de la referencia y metadatos ya relevados. Se identifican como textos en preparación y abren una ficha de estado, no el lector. Las colecciones de aforismos se identifican por autor. No son obras publicadas.
+- Al recibir datos reales por el endpoint de catálogo, sus categorías sustituyen automáticamente las portadas de muestra. No copiar ni mezclar cuerpos de textos, no restaurar la importación de manuales. El lector dedicado y la integración Drive continúan pendientes. Última versión verificada tras corregir tamaños de las tarjetas: `61d803d2-7fb0-43e9-bd66-fe24202f9ee7`. En PC se validaron las 42 tarjetas, el filtro y la ficha, y que las seis portadas entren sin superposición. La diosa, animaciones y lector anterior no fueron alterados.
+ 
 ## Actualización visual — 30/12/2026
 - Martín autorizó **sólo el primer paso**: pestaña Literatura, siete categorías y diseño de tarjetas. Publicado y verificado en el sitio activo. Versión de Cloudflare generada: `323314ae-4f78-4410-9489-d5abe96e15f3` (11:34 UTC). El HTML preexistente se conservó byte a byte salvo dos inserciones puntuales en navegación/render y el módulo de Literatura al final. No se modificó la diosa, animación, lector actual, catálogo, rutas de backend ni Drive.
 - Fuentes independientes: [CSS](ui/literatura.css) y [JS](ui/literatura.js). El Worker las incluye dentro de `olympusHTML`; no sustituirlo por dist. La pestaña filtra las siete secciones y permite usar el buscador habitual para la colección literaria. Se verificó navegación y filtro Poemas en el sitio público, así como sintaxis de los scripts; el diseño móvil está definido por media queries, aún sin prueba en dispositivo real.
