@@ -344,8 +344,16 @@ function curl(direction,gesture){
   const other=1-index;
   if(two)paint(images[other],rects[other]);
   const tx=cx+direction*2*leaf.w*p;
-  // Keep the corner within the book vertically, while allowing natural diagonal motion.
-  const ty=clamp(cy+dy,leaf.y,leaf.y+leaf.h);
+  // The sheet is bound to the spine: both hinge endpoints must stay on the
+  // flat side of the crease. A lifted corner cannot move vertically by itself.
+  const hinge=direction<0?leaf.x:leaf.x+leaf.w;
+  const inward=Math.abs(tx-cx),horizontal=Math.abs(tx-hinge);
+  const top=leaf.y,bottom=leaf.y+leaf.h;
+  const radius=(y)=>Math.sqrt(Math.max(0,leaf.w*leaf.w+(cy-y)**2-horizontal*horizontal));
+  const rt=radius(top),rb=radius(bottom);
+  const low=Math.max(top,top-rt,bottom-rb,cy-inward*1.35);
+  const high=Math.min(bottom,top+rt,bottom+rb,cy+inward*1.35);
+  const ty=clamp(cy+dy,Math.min(low,high),Math.max(low,high));
   const dx=cx-tx,dy0=cy-ty,len=Math.hypot(dx,dy0);
   if(len<.01){images.forEach((im,i)=>paint(im,rects[i]));return}
   const nx=dx/len,ny=dy0/len,mx=(cx+tx)/2,my=(cy+ty)/2;
