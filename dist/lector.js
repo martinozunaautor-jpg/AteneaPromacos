@@ -153,11 +153,11 @@ async function archiveBook(raw,format,level=0){
  return txtBook(format==='txt'?str:docText(str));
 }
 
-let activeFile,request,downloadBusy=false,progressKey='',copy=null
+let activeFile,request,downloadBusy=false,pagePending=false,progressKey='',copy=null
 const rendered=new Map()
 function clearFile(){
  stopTurn();touch=null;
- request?.abort();request=null;activeFile?.close?.();activeFile=null;rendered.clear();downloadBusy=false;
+ request?.abort();request=null;activeFile?.close?.();activeFile=null;rendered.clear();downloadBusy=false;pagePending=false;
  work.classList.remove('previewing','downloading')
 }
 function requireActive(signal){if(signal.aborted)throw new DOMException('Cancelado','AbortError')}
@@ -173,7 +173,7 @@ function cachedPage(i){
 }
 async function show(i,direction=0,drag=null){
  if(downloadBusy||!activeFile)return;
- silence();const token=++version,limit=activeFile.count;
+ silence();const token=++version,limit=activeFile.count;pagePending=true;
  page=Math.max(1,Math.min(limit,Math.round(Number(i)||1)));
  updateSeek(page,limit);el('number').value=page;el('before').disabled=page===1;el('after').disabled=page+(pair?1:0)>=limit;
  el('listen').disabled=true;
@@ -183,7 +183,7 @@ async function show(i,direction=0,drag=null){
   if(direction){
    try{
     const leaf=drag||curl(direction);
-    if(leaf?.active()){leaf.release();leaf.finish(1)}
+    if(leaf?.active()){leaf.setNext(pages.map(p=>p.img));leaf.finish(1)}
    }catch{stopTurn()}
   }else stopTurn();
   sheet.replaceChildren(...pages.map(p=>p.img));size();sheet.scrollTo(0,0);if(direction)paperSound();
@@ -191,7 +191,7 @@ async function show(i,direction=0,drag=null){
   setTimeout(async()=>{for(let i=ahead;i<=Math.min(limit,ahead+1)&&token===version&&activeFile;i++){try{await cachedPage(i)}catch{break}}},90);
   spoken=pages.map(p=>p.text).join(' ').trim();el('listen').disabled=!spoken;el('notice').textContent='';
   try{localStorage.setItem('atenea:pagina:'+(progressKey||kind),page)}catch{}
- }catch{if(token===version){stopTurn();el('notice').textContent='No se pudo mostrar la página. ';const retry=document.createElement('button');retry.textContent='Reintentar';retry.onclick=()=>show(page);el('notice').append(retry)}}
+ }catch{if(token===version){stopTurn();el('notice').textContent='No se pudo mostrar la página. ';const retry=document.createElement('button');retry.textContent='Reintentar';retry.onclick=()=>show(page);el('notice').append(retry)}}finally{if(token===version)pagePending=false}
 }
 
 el('before').onclick=()=>turn(-1);
@@ -223,8 +223,8 @@ window.visualViewport?.addEventListener('resize',()=>{if(!work.hidden)requestAni
 el('readSeek').oninput=e=>{el('number').value=e.target.value;updateSeek(+e.target.value,activeFile.count);expanded.reveal()};
 el('readSeek').onchange=e=>show(+e.target.value);
 el('number').onfocus=e=>e.target.select();
-el('more').onclick=()=>{scale=Math.min(4,scale+.5);size()};
-el('less').onclick=()=>{scale=Math.max(.5,scale-.5);size()};
+el('more').onclick=()=>{stopTurn();touch=null;scale=Math.min(4,scale+.5);size()};
+el('less').onclick=()=>{stopTurn();touch=null;scale=Math.max(.5,scale-.5);size()};
 document.addEventListener('fullscreenchange',syncScreen);
 window.addEventListener('resize',()=>{
  stopTurn();touch=null;
@@ -293,134 +293,139 @@ function curl(direction,gesture){
  const images=[...sheet.querySelectorAll(':scope > img')];if(!images.length)return;
  const box=sheet.getBoundingClientRect(),w=box.width,h=box.height;
  if(!w||!h)return;
+ const rects=images.map(im=>{const r=im.getBoundingClientRect();return {x:r.left-box.left,y:r.top-box.top,w:r.width,h:r.height}});
+ const index=direction<0?images.length-1:0,leaf=rects[index],two=images.length===2;
+ if(!leaf.w||!leaf.h)return;
+ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+ const bounds={l:Math.min(...rects.map(r=>r.x)),r:Math.max(...rects.map(r=>r.x+r.w)),t:Math.min(...rects.map(r=>r.y)),b:Math.max(...rects.map(r=>r.y+r.h))};
+ const cx=direction<0?leaf.x+leaf.w:leaf.x;
+ const cy=gesture?clamp(gesture.y-box.top,leaf.y,leaf.y+leaf.h):leaf.y+leaf.h;
  const ratio=Math.min(devicePixelRatio||1,1.6,Math.sqrt(1500000/(w*h)));
- const paper=document.createElement('canvas');
- paper.width=Math.round(w*ratio);paper.height=Math.round(h*ratio);
- const ink=paper.getContext('2d');ink.scale(ratio,ratio);
- const rects=images.map(im=>im.getBoundingClientRect());
- images.forEach((im,i)=>{const r=rects[i];ink.drawImage(im,r.left-box.left,r.top-box.top,r.width,r.height)});
- const left=Math.min(...rects.map(r=>r.left))-box.left,right=Math.max(...rects.map(r=>r.right))-box.left;
- const top=rects[0].top-box.top,height=rects[0].height;
- const layer=document.createElement('canvas');layer.width=paper.width;layer.height=paper.height;
+ const layer=document.createElement('canvas');
+ layer.width=Math.max(1,Math.round(w*ratio));layer.height=Math.max(1,Math.round(h*ratio));
  layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2';
  layer.setAttribute('aria-hidden','true');
- const ctx=layer.getContext('2d');ctx.scale(ratio,ratio);
- overlay=layer;work.append(layer);
- let progress=0,preview=null,dragging=false;
+ const ctx=layer.getContext('2d');if(!ctx)return;
+ ctx.scale(layer.width/w,layer.height/h);
+ overlay=layer;work.append(layer);sheet.style.opacity='0';
+ let progress=0,deltaY=0,preview=null,previewRects=[],settling=false;
  const active=()=>overlay===layer;
- // Measure inward from the touched edge. Reflect the lifted paper across the crease.
- const mobile=gesture?.finger&&mobileReader.matches&&height>0&&right>left;
- const anchor=mobile?Math.max(0,Math.min(1,(gesture.y-box.top-top)/height)):.5;
- let deltaY=0,settling=false;
- function drawCorner(p,span){
-  if(p<=0){ctx.drawImage(paper,0,0,w,h);return}
-  if(p>=1)return;
-  const dx=span*p, bias=1-2*anchor;
-  const vertical=Math.max(-.85,Math.min(.85,deltaY/Math.max(36,dx)));
-  const slope=Math.max(-.95,Math.min(.95,.72*bias+.62*vertical))*(1-p)**1.4;
-  const angle=Math.atan(slope),cos=Math.cos(angle),sin=Math.sin(angle);
-  const originY=top+(slope<0?height:0);
-  const extent=span*cos+height*Math.abs(sin);
-  const tail=Math.max(0,(p-.55)/.45);
-  const crease=dx/(2*cos)+span*.5*tail*tail;
-  const r=2*(span+height),edge=direction>0?left:right;
-  const depth=Math.min(42,span*.13,crease*.85,Math.max(0,extent-crease));
-  ctx.save();
-  ctx.beginPath();ctx.rect(left,top,span,height);ctx.clip();
-  ctx.translate(edge,originY);ctx.scale(-direction,1);ctx.rotate(angle);
-  function printSheet(){
-   ctx.rotate(-angle);ctx.scale(-direction,1);ctx.translate(-edge,-originY);
-   ctx.drawImage(paper,0,0,w,h)
-  }
-  ctx.save();ctx.beginPath();ctx.rect(crease,-r,r,2*r);ctx.clip();printSheet();ctx.restore();
-  if(depth>.01){
-   const shadow=ctx.createLinearGradient(crease-depth,0,crease,0);
-   shadow.addColorStop(0,'rgba(0,0,0,0)');shadow.addColorStop(1,'rgba(0,0,0,.38)');
-   ctx.fillStyle=shadow;ctx.fillRect(crease-depth,-r,depth,2*r)
-  }
-  ctx.translate(2*crease,0);ctx.scale(-1,1);
-  ctx.beginPath();ctx.rect(-r,-r,r+crease,2*r);ctx.clip();
-  ctx.save();ctx.rotate(-angle);ctx.scale(-direction,1);ctx.translate(-edge,-originY);
-  ctx.beginPath();ctx.rect(left,top,span,height);
-  ctx.shadowColor='#0005';ctx.shadowBlur=10;ctx.fillStyle='#f3eddf';ctx.fill();
-  ctx.shadowBlur=0;ctx.globalAlpha=.105;ctx.drawImage(paper,0,0,w,h);ctx.restore();
-  if(depth>.01){
-   const roll=ctx.createLinearGradient(crease-depth,0,crease,0);
-   ['#967e5800','#fffdf2aa','#e2d4bb55','#604d3699'].forEach((color,i)=>roll.addColorStop(i/3,color));
-   ctx.rotate(-angle);ctx.scale(-direction,1);ctx.translate(-edge,-originY);
-   ctx.beginPath();ctx.rect(left,top,span,height);ctx.clip();
-   ctx.translate(edge,originY);ctx.scale(-direction,1);ctx.rotate(angle);
-   ctx.fillStyle=roll;ctx.fillRect(crease-depth,-r,depth,2*r)
-  }
-  ctx.restore()
+ const polygon=[{x:leaf.x,y:leaf.y},{x:leaf.x+leaf.w,y:leaf.y},{x:leaf.x+leaf.w,y:leaf.y+leaf.h},{x:leaf.x,y:leaf.y+leaf.h}];
+ function layout(imgs){
+  const widths=imgs.map(im=>im.naturalWidth/im.naturalHeight);
+  const total=widths.reduce((a,b)=>a+b,0),ph=Math.min(h,w/total)*scale;
+  let x=(w-total*ph)/2;
+  return widths.map(r=>{const rect={x,y:(h-ph)/2,w:ph*r,h:ph};x+=rect.w;return rect})
  }
- function draw(p){
-  if(!active())return;
-  const lift=Math.sin(Math.PI*p),span=right-left;
-   const x=left+span*(1-p),bow=lift*Math.min(20,span*.055),fold=lift*Math.min(115,span*.32);
-  ctx.clearRect(0,0,w,h);
-  if(dragging){
-   if(preview){
-    const widths=preview.map(im=>im.naturalWidth/im.naturalHeight);
-    const total=widths.reduce((a,b)=>a+b,0),ph=Math.min(h,w/total)*scale;
-    let pos=(w-total*ph)/2;
-    preview.forEach((im,i)=>{const pw=ph*widths[i];ctx.drawImage(im,pos,(h-ph)/2,pw,ph);pos+=pw})
-   }else{ctx.fillStyle='#142327';ctx.fillRect(left,top,span,height)}
+ function paint(img,r){ctx.drawImage(img,r.x,r.y,r.w,r.h)}
+ function path(poly){
+  ctx.beginPath();if(!poly.length)return;
+  ctx.moveTo(poly[0].x,poly[0].y);for(let i=1;i<poly.length;i++)ctx.lineTo(poly[i].x,poly[i].y);ctx.closePath()
+ }
+ // Split the actual leaf by the perpendicular bisector of the lifted corner
+ // and its dragged position. Reflect only the folded portion across this line.
+ function half(poly,signed,side){
+  const result=[];
+  for(let i=0;i<poly.length;i++){
+   const a=poly[i],b=poly[(i+1)%poly.length],da=signed(a),db=signed(b);
+   const inside=da*side>=0,next=db*side>=0;
+   if(inside)result.push(a);
+   if(inside!==next){const f=da/(da-db);result.push({x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f})}
   }
-  if(mobile){drawCorner(p,span);return}
-  ctx.save();
-  if(direction>0){ctx.translate(w,0);ctx.scale(-1,1)}
-  ctx.save();ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x+bow,top);ctx.quadraticCurveTo(x-bow,top+height*.52,x,top+height);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
-  if(direction>0){ctx.translate(w,0);ctx.scale(-1,1)}
-  ctx.drawImage(paper,0,0,w,h);ctx.restore();
-  if(fold>1){
-   const shadow=ctx.createLinearGradient(x,0,x+fold*.75,0);
-   shadow.addColorStop(0,'rgba(0,0,0,.48)');shadow.addColorStop(1,'transparent');
-   ctx.fillStyle=shadow;ctx.fillRect(x,top,fold*.75,height);
-   ctx.beginPath();ctx.moveTo(x+bow,top);ctx.quadraticCurveTo(x-bow,top+height*.52,x,top+height);
-   ctx.lineTo(x-fold,top+height-bow*1.5);
-   ctx.quadraticCurveTo(x-fold*.63,top+height*.45,x-fold*.78,top-bow*.45);ctx.closePath();
-   const shade=ctx.createLinearGradient(x-fold,0,x+bow,0);
-   ['#998e7c','#eee6d7','#fffaf1','#d9d0bf','#978f83'].forEach((c,i)=>shade.addColorStop(i/4,c));
-   ctx.shadowColor='#0006';ctx.shadowBlur=9;ctx.fillStyle=shade;ctx.fill()
+  return result
+ }
+ function draw(p,dy){
+  if(!active())return;
+  p=clamp(p,0,1);ctx.clearRect(0,0,w,h);
+  if(p===0&&Math.abs(dy)<.01){images.forEach((im,i)=>paint(im,rects[i]));return}
+  if(preview)preview.forEach((im,i)=>paint(im,previewRects[i]));
+  else{ctx.fillStyle='#f5efe2';ctx.fillRect(leaf.x,leaf.y,leaf.w,leaf.h)}
+  if(p===1)return;
+  const other=1-index;
+  if(two)paint(images[other],rects[other]);
+  const tx=cx+direction*2*leaf.w*p;
+  // Keep the corner within the book vertically, while allowing natural diagonal motion.
+  const ty=clamp(cy+dy,leaf.y,leaf.y+leaf.h);
+  const dx=cx-tx,dy0=cy-ty,len=Math.hypot(dx,dy0);
+  if(len<.01){images.forEach((im,i)=>paint(im,rects[i]));return}
+  const nx=dx/len,ny=dy0/len,mx=(cx+tx)/2,my=(cy+ty)/2;
+  const signed=v=>(v.x-mx)*nx+(v.y-my)*ny;
+  const flat=half(polygon,signed,-1),fold=half(polygon,signed,1);
+  const reflect=v=>{const d=2*signed(v);return{x:v.x-d*nx,y:v.y-d*ny}};
+  // Confine the effect to the book: the untouched page never rotates or jumps.
+  ctx.save();ctx.beginPath();ctx.rect(bounds.l,bounds.t,bounds.r-bounds.l,bounds.b-bounds.t);ctx.clip();
+  ctx.save();path(flat);ctx.clip();paint(images[index],leaf);ctx.restore();
+  if(fold.length>2){
+   const folded=fold.map(reflect),soft=Math.min(26,leaf.w*.10,len*.13);
+   // Soft shadow under the lifted sheet, then render its actual reverse side.
+   ctx.save();path(folded);ctx.shadowColor='rgba(0,0,0,.36)';ctx.shadowBlur=soft*.7;ctx.shadowOffsetX=-nx*soft*.2;ctx.shadowOffsetY=-ny*soft*.2;
+   ctx.fillStyle='#f4eee2';ctx.fill();ctx.restore();
+   ctx.save();path(folded);ctx.clip();
+   const c=2*(mx*nx+my*ny);
+   ctx.transform(1-2*nx*nx,-2*nx*ny,-2*nx*ny,1-2*ny*ny,c*nx,c*ny);
+   // A double spread reveals the following page on the back of this leaf.
+   if(two&&preview?.length===2){
+    ctx.translate(2*leaf.x+leaf.w,0);ctx.scale(-1,1);paint(preview[other],leaf);
+    ctx.scale(-1,1);ctx.translate(-(2*leaf.x+leaf.w),0)
+   }else{
+    ctx.fillStyle='#f7f1e6';ctx.fillRect(leaf.x,leaf.y,leaf.w,leaf.h);
+    ctx.globalAlpha=.09;paint(images[index],leaf);ctx.globalAlpha=1
+   }
+   ctx.restore();
+   // Shading is aligned to the real crease, giving the folded paper depth.
+   if(soft>.5){
+    ctx.save();path(folded);ctx.clip();
+    const g=ctx.createLinearGradient(mx,my,mx-nx*soft,my-ny*soft);
+    g.addColorStop(0,'rgba(0,0,0,.27)');g.addColorStop(.35,'rgba(255,255,255,.32)');g.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=g;ctx.fillRect(bounds.l,bounds.t,bounds.r-bounds.l,bounds.b-bounds.t);ctx.restore()
+   }
   }
   ctx.restore()
  }
  function move(value,dy=deltaY){
   if(!active()||settling)return;
-  deltaY=dy;
-  progress=value;cancelAnimationFrame(turnFrame);
-  turnFrame=requestAnimationFrame(()=>draw(progress))
+  progress=clamp(value,0,1);deltaY=clamp(dy,leaf.y-cy,leaf.y+leaf.h-cy);
+  cancelAnimationFrame(turnFrame);turnFrame=requestAnimationFrame(()=>draw(progress,deltaY))
+ }
+ function setNext(imgs){
+  if(!active())return;
+  preview=imgs;previewRects=layout(imgs)
  }
  function reveal(target){
-  dragging=true;sheet.style.opacity='0';draw(0);
+  draw(0,0);
   const ids=pair&&target<activeFile.count?[target,target+1]:[target];
   Promise.all(ids.map(cachedPage)).then(pages=>{
-   if(!active()||!dragging)return;
-   preview=pages.map(p=>p.img);
-   if(works[kind].type==='manga')preview.reverse();
-   move(progress)
+   if(!active()||settling)return;
+   setNext(pages.map(p=>p.img));move(progress)
   }).catch(()=>{})
  }
  function finish(end){
   if(!active())return;
-  cancelAnimationFrame(turnFrame);
-  settling=true;
-  const from=progress,start=performance.now(),duration=130+Math.abs(end-from)*360;
+  cancelAnimationFrame(turnFrame);settling=true;
+  const from=progress,fromY=deltaY,start=performance.now(),duration=160+Math.abs(end-from)*400;
   function tick(now){
    if(!active())return;
-   const t=Math.min(1,Math.max(0,(now-start)/duration));
+   const t=clamp((now-start)/duration,0,1),ease=1-(1-t)**3;
+   draw(from+(end-from)*ease,fromY*(1-ease));
    if(t>=1){stopTurn();return}
-   draw(from+(end-from)*(1-(1-t)**2));
    turnFrame=requestAnimationFrame(tick)
   }
   tick(start)
  }
- return {move,finish,active,reveal,release(){dragging=false;preview=null;sheet.style.removeProperty('opacity')}}
+ draw(0,0);
+ return {move,finish,active,reveal,setNext,width:leaf.w}
 }
 function turn(step){
- if(!activeFile||downloadBusy||el(step>0?'after':'before').disabled)return;
+ if(!activeFile||downloadBusy||pagePending||el(step>0?'after':'before').disabled)return;
  unlockPaper();show(page+step*(pair?2:1),works[kind].type==='manga'?step:-step)
+}
+function edgeDirection(x,y){
+ const imgs=[...sheet.querySelectorAll(':scope > img')];if(!imgs.length)return 0;
+ const first=imgs[0].getBoundingClientRect(),last=imgs[imgs.length-1].getBoundingClientRect();
+ const edge=Math.min(72,first.width*.2,last.width*.2);
+ if(y>=first.top-8&&y<=first.bottom+8&&Math.abs(x-first.left)<=edge)return 1;
+ if(y>=last.top-8&&y<=last.bottom+8&&Math.abs(x-last.right)<=edge)return -1;
+ return 0
 }
 function cancelDrag(){
  const drag=touch;touch=null;
@@ -428,44 +433,73 @@ function cancelDrag(){
 }
 sheet.addEventListener('touchstart',e=>{
  cancelDrag();
- if(!activeFile||downloadBusy||scale>1||e.touches.length!==1||e.target.closest('button,a,input,.reading-options'))return;
+ if(!activeFile||downloadBusy||pagePending||scale>1||e.touches.length!==1||e.target.closest('button,a,input,.reading-options'))return;
  stopTurn();
  const p=e.touches[0];
- touch={finger:true,x:p.clientX,y:p.clientY,id:p.identifier,token:version,peak:0,width:sheet.clientWidth}
-},{passive:true});
+ touch={finger:true,x:p.clientX,y:p.clientY,id:p.identifier,token:version,peak:0,width:sheet.clientWidth,edge:edgeDirection(p.clientX,p.clientY)};
+ if(touch.edge&&e.cancelable)e.preventDefault()
+},{passive:false});
 sheet.addEventListener('touchcancel',cancelDrag);
 function follow(e,p){
  const d=touch;
  if(!p||p.identifier!==d.id||scale>1||d.token!==version){cancelDrag();return}
  const dx=p.clientX-d.x,dy=Math.abs(p.clientY-d.y);
  if(!d.dir){
-  if(dy>12&&dy>Math.abs(dx)){cancelDrag();return}
-  if(Math.abs(dx)<7||Math.abs(dx)<dy*1.25)return;
-  d.dir=Math.sign(dx);d.step=works[kind].type==='manga'?d.dir:-d.dir;
+  if(!d.edge&&dy>12&&dy>Math.abs(dx)){cancelDrag();return}
+  if(d.edge){if(Math.hypot(dx,dy)<7||dx*d.edge<-7)return}
+  else if(Math.abs(dx)<7||Math.abs(dx)<dy*1.25)return;
+  d.dir=d.edge||Math.sign(dx);d.step=works[kind].type==='manga'?d.dir:-d.dir;
   if(el(d.step>0?'after':'before').disabled){cancelDrag();return}
   d.target=Math.max(1,page+d.step*(pair?2:1));
   try{d.leaf=curl(d.dir,d);d.leaf?.reveal(d.target)}catch{stopTurn();d.leaf=null}
  }
  if(e.cancelable)e.preventDefault();
  d.distance=Math.max(0,dx*d.dir);d.peak=Math.max(d.peak,d.distance);
- d.leaf?.move(Math.min(1,d.distance/d.width),p.clientY-d.y)
+ d.leaf?.move(Math.min(1,d.distance/(2*(d.leaf?.width||d.width))),p.clientY-d.y)
 }
 sheet.addEventListener('touchmove',e=>{
  if(!touch)return;
  if(e.touches.length!==1){cancelDrag();return}
  follow(e,e.touches[0])
 },{passive:false});
-sheet.addEventListener('touchend',e=>{
- if(!touch)return;
- if(e.touches.length){cancelDrag();return}
- follow(e,e.changedTouches[0]);
+function releaseDrag(e,p){
+ follow(e,p);
  const d=touch;touch=null;
  if(!d?.dir)return;
- if(d.distance<Math.min(100,Math.max(36,d.width*.19))||d.distance<d.peak*.6){
+ if(d.distance<Math.min(100,Math.max(36,(d.leaf?.width||d.width)*.19))||d.distance<d.peak*.6){
   d.leaf?.finish(0);return
  }
  unlockPaper();show(d.target,d.dir,d.leaf)
+}
+sheet.addEventListener('touchend',e=>{
+ if(!touch)return;
+ if(e.touches.length){cancelDrag();return}
+ releaseDrag(e,e.changedTouches[0])
 },{passive:false});
+let skipClickUntil=0;
+// The mouse can pick up either outer edge/corner, just like a touch.
+sheet.addEventListener('dragstart',e=>{if(scale<=1)e.preventDefault()});
+sheet.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='mouse'||e.button!==0||!activeFile||downloadBusy||pagePending||scale>1)return;
+ if(e.target.closest('button,a,input,.reading-options'))return;
+ const edge=edgeDirection(e.clientX,e.clientY);
+ stopTurn();
+ touch={finger:false,x:e.clientX,y:e.clientY,id:e.pointerId,token:version,peak:0,width:sheet.clientWidth,edge};
+ if(edge)sheet.setPointerCapture(e.pointerId)
+});
+const mousePoint=e=>({clientX:e.clientX,clientY:e.clientY,identifier:e.pointerId});
+sheet.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse'||touch?.finger!==false||touch.id!==e.pointerId)return;
+ follow(e,mousePoint(e));if(touch?.dir&&!sheet.hasPointerCapture(e.pointerId))sheet.setPointerCapture(e.pointerId)
+});
+sheet.addEventListener('pointerup',e=>{
+ if(e.pointerType!=='mouse'||touch?.finger!==false||touch.id!==e.pointerId)return;
+ const moved=!!touch.dir;
+ releaseDrag(e,mousePoint(e));if(moved)skipClickUntil=performance.now()+250
+});
+sheet.addEventListener('pointercancel',e=>{if(touch?.finger===false&&touch.id===e.pointerId)cancelDrag()});
+sheet.addEventListener('pointerleave',e=>{if(touch?.finger===false&&touch.id===e.pointerId&&!touch.dir)cancelDrag()});
+sheet.addEventListener('click',e=>{if(performance.now()<skipClickUntil){e.preventDefault();e.stopPropagation()}},true);
 document.addEventListener('keydown',e=>{if(work.hidden||e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')el('after').click();if(e.key==='ArrowLeft')el('before').click();if(e.key==='Escape'&&!document.fullscreenElement)history.back()});
 function leaveReader(){
  ++version;silence();clearFile();sheet.replaceChildren();work.hidden=true;catalog.hidden=false
