@@ -87,3 +87,9 @@ En el relevo anterior solo se había relevado poesía. En ese momento no se hab�
 - Worker activo publicado al 100%: `f053e1c9-78db-4519-9a98-61c3f494295e` (anterior `f3c7c3da-8732-45b4-a27d-f2d698335dff`). Se modificó únicamente el HTML embebido del lector general; ASSETS y MANUALES intactos.
 - En página simple, el retorno ahora despliega la hoja entrante desde la misma bisagra: izquierda para libros y derecha para mangas. Se invierte el progreso del plegado, no el lomo. En página doble se conservan dos espacios iguales y el eje central. `pageSlots` compartido por `size` y `curl.layout`; `bindingRatio` se reinicia al cambiar de libro. Se conserva la proporción original de cada imagen con object-fit.
 - Verificado en producción con La Odisea: doble 5–6 → 7–8 → 5–6, eje x=681,5 CSS px; simple 5 → 6 → 5, mismo x=319,97 y ancho=723,06; canvas de giro activo en ambos sentidos. Pendiente validación táctil en teléfono físico. No se tocaron sonido, diosa, buscadores ni lector de Literatura.
+
+
+## 30/12/2026 — Selección de voces de lectura
+
+- Publicado Worker `45c61502-131b-4f61-b9ed-e8aae1c4d27e`. Solo se agregaron selección de voz y protección contra callbacks de lectura cancelada en lector general y de Literatura. El selector compacto «Voz» junto a Escuchar usa `speechSynthesis.getVoices()`, escucha `voiceschanged`, agrupa español (es-AR primero) y otros idiomas, y guarda `atenea:reading-voice` mediante localStorage. Seleccionar durante la narración detiene la lectura; al pulsar Escuchar se usa la nueva voz. No se añadieron servicios externos ni se modificó flip/sonido de hojas.
+- Probado en producción con La Odisea y A la deriva: ambos controles visibles y compactos. El navegador de prueba no ofrece voces instaladas; solo muestra Automática. Prueba simulada de lista, prioridad, asignación y persistencia exitosa. Pendiente reproducción audible con voces de un dispositivo real.
