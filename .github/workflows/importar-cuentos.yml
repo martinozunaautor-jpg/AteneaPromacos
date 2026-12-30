@@ -1,4 +1,4 @@
-name: Recuperar cuentos adicionales para Drive (extractor corregido)
+name: Exportar cuentos restantes en lotes consecutivos
 on:
   push:
     branches: [importacion-literatura-cuentos]
@@ -7,20 +7,70 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: atenea-cuentos-exportacion
+  cancel-in-progress: false
 jobs:
-  clasicos:
+  preparar:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: atenea-indice-cuentos
-          path: entrada
+          path: indice
           run-id: 52674252271
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: atenea-cuentos-clasicos
+          path: b01
+          run-id: 52674252271
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: atenea-cuentos-clasicos-b02
+          path: b02
+          run-id: 52754071035
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Excluir cuentos ya guardados y preparar lotes
+        run: |
+          python - <<'PY'
+          import json,pathlib
+          idx=json.loads(pathlib.Path('indice/indice-cuentos.json').read_text())
+          old=json.loads(pathlib.Path('b01/manifiesto-clasicos.json').read_text())
+          b02=json.loads(pathlib.Path('b02/manifiesto-clasicos-b02.json').read_text())
+          done={w['id'] for m in (old,b02) for w in m['works']}
+          left=[w for w in idx['works'] if w['id'] not in done and w['sourceUrl']!='https://ciudadseva.com/texto/a-la-deriva/']
+          assert len(done)==989 and len(left)==7222, (len(done),len(left))
+          # Conserva orden original y divide en diez lotes sin repetir IDs.
+          pathlib.Path('restantes.json').write_text(json.dumps({'count':len(left),'works':left},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+          print('Cuentos restantes:',len(left))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atenea-restantes
+          path: restantes.json
+          retention-days: 7
+  exportar:
+    needs: preparar
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        lote: [1,2,3,4,5,6,7,8,9,10]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: atenea-restantes
+          path: entrada
       - name: Instalar parser HTML
         run: python -m pip install beautifulsoup4==4.12.3
-      - name: Preparar obras originales en español de autores clásicos verificados
+      - name: Extraer textos completos disponibles para reutilización
+        env:
+          LOTE: ${{ matrix.lote }}
         run: |
           python - <<'PY'
           from bs4 import BeautifulSoup
@@ -28,18 +78,22 @@ jobs:
           from urllib.error import HTTPError, URLError
           from urllib.parse import urlparse
           from urllib.robotparser import RobotFileParser
-          import json, hashlib, pathlib, time, unicodedata, re
+          import json, hashlib, pathlib, time, unicodedata, re, os
           # Segunda tanda: originales en español, autores clásicos adicionales.
-          classic=["Horacio Quiroga","Miguel de Unamuno","Roberto Arlt","Federico García Lorca","Leopoldo Lugones","Ramón del Valle Inclán","Miguel de Cervantes Saavedra","Felipe Trigo","José Echegaray","Benito Pérez Galdós","Jacinto Benavente","Armando Palacio Valdés","Manuel Díaz Rodríguez","Manuel González Zeledón","Juan Vicente Camacho","Teresa de la Parra","José Antonio Ramos Sucre","Carmen Lyra","Alejandro Tapia y Rivera","César Vallejo","Pedro Emilio Coll","Francisco Pi y Margall","Luis Taboada","Eduardo de Palacio","Augusto d’Halmar","Ricardo Jaimes Freyre","Andrés Eloy Blanco","José de Espronceda","José López Portillo y Rojas","José Victorino Lastarria","Tomás Carrasquilla","Macedonio Fernández","Pablo Palacio","Santiago Dabove","José Rafael Pocaterra","Vicente Huidobro","Alfonso Rodríguez Castelao"]
+          classic=["Gustavo Adolfo Bécquer","Emilia Pardo Bazán","Rubén Darío","Ricardo Palma","Rafael Barrett","Pedro Antonio de Alarcón","Leopoldo Alas “Clarín”","José Martí","Manuel Payno","Fernán Caballero","Miguel de Cervantes","Juan Manuel","María de Zayas","Baldomero Lillo","Teresa Wilms Montt","Ricardo Güiraldes","Manuel A. Alonso","Juan Valera","José Zorrilla","Vicente Blasco Ibáñez","Javier de Viana","Esteban Echeverría","Manuel Gutiérrez Nájera","Amado Nervo","Horacio Quiroga","Miguel de Unamuno","Roberto Arlt","Federico García Lorca","Leopoldo Lugones","Ramón del Valle Inclán","Miguel de Cervantes Saavedra","Felipe Trigo","José Echegaray","Benito Pérez Galdós","Jacinto Benavente","Armando Palacio Valdés","Manuel Díaz Rodríguez","Manuel González Zeledón","Juan Vicente Camacho","Teresa de la Parra","José Antonio Ramos Sucre","Carmen Lyra","Alejandro Tapia y Rivera","César Vallejo","Pedro Emilio Coll","Francisco Pi y Margall","Luis Taboada","Eduardo de Palacio","Augusto d’Halmar","Ricardo Jaimes Freyre","Andrés Eloy Blanco","José de Espronceda","José López Portillo y Rojas","José Victorino Lastarria","Tomás Carrasquilla","Macedonio Fernández","Pablo Palacio","Santiago Dabove","José Rafael Pocaterra","Vicente Huidobro","Alfonso Rodríguez Castelao","Enrique Jardiel Poncela","José Ortega y Gasset","Matías González García"]
+          foreign_classic=["Esopo","Guy de Maupassant","Hans Christian Andersen","Antón Chéjov","Giovanni Boccaccio","O. Henry","Jack London","Arthur Conan Doyle","Jean de La Fontaine","Ambrose Bierce","Katherine Mansfield","Henry James","Hermanos Grimm","Saki","Gibrán Jalil Gibrán","Edgar Allan Poe","F. Scott Fitzgerald","Bret Harte","Alphonse Daudet","Iván Turguéniev","D. H. Lawrence","H. P. Lovecraft","Sherwood Anderson","Franz Kafka","Rabindranath Tagore","Aleksandr Nikolaievich Afanasiev","H.G. Wells","Villiers de L’Isle Adam","Mark Twain","Robert Louis Stevenson","Joseph Conrad","León Tolstói","Rudyard Kipling","Voltaire","Fernando Pessoa","Charles Dickens","J. M. Machado de Assis","Máximo Gorki","Georg Christoph Lichtenberg","Oscar Wilde","Marqués de Sade","Alexandre Dumas, padre","Próspero Mérimée","Thomas Mann","Luigi Pirandello","Julio Verne","Ryunosuke Akutagawa","Nathaniel Hawthorne","Nicolai Gogol","G.K. Chesterton","Lewis Carroll","Marcel Schwob","Stephen Crane","James Joyce","Isaac Babel","Alfred de Musset","Alexandr Pushkin","Émile Zola","Jules Renard","Lafcadio Hearn","Anatole France","José Echegaray","Honoré de Balzac","Kate Chopin","Fiodor Dostoyevski","Margarita de Navarra","Edith Wharton","Stendhal","Charles Perrault","Geoffrey Chaucer","Giovanni Verga","Herman Melville","Mijaíl Bulgákov","Leónidas Andréiev","Washington Irving","María de Francia","Gustav Meyrink","José María Eça de Queirós","Catherine Crowe","Osamu Dazai","Alexandr Grin","Colette","Sarah Orne Jewett","Edmundo de Amicis","George Sand","E.T.A. Hoffmann","Jeanne-Marie Le Prince de Beaumont","Joris-Karl Huysmans","Jean Lorrain","Théophile Gautier","Bram Stoker","Heinrich von Kleist","Pierre Loti","Lu Xun","Gustave Flaubert","Joseph Sheridan Le Fanu","Daniel Defoe","Charlotte Perkins Gilman","Guillaume Apollinaire","Mary Shelley","Selma Lagerlöf","Jan Potocki","Madame de La Fayette","Thomas Hardy","Michel de Montaigne","Nikolái Semënovic Leskov","Ring Lardner","Robert W. Chambers","Ibn Abd Rabbihi","May Sinclair","Aloysius Bertrand","Zhuangzi","Hjalmar Söderberg","Jean-Pierre Claris de Florian","Theodor Storm","Franco Sacchetti","Marcel Prévost","Antoine de Saint-Exupéry","Shen Buhai","Sakutaro Hagiwara","Joel Chandler Harris","Ovidio","Cicerón","Juan el Evangelista","Alexandre Dumas, hijo","Walter Scott","Stefan Zweig","Li Chaowei","Henry van Dyke","W. W. Jacobs","Víctor Hugo","Homero","Alfred de Vigny","Juan Amós Comenio","Apolodoro de Atenas","Claire de Duras","Giraldus Cambrensis","Charles Leconte de Lisle","Joseph von Eichendorff","John Galsworthy","Arkadi Avérchenko","Paul Valéry","Sa’di de Shiraz","Anónimo: India","Anónimo: Occidente","Anónimo: Mundo árabe","Anónimo: Cuentos folclóricos","Anónimo: China","Anónimo: África","Anónimo: Oriente","Anónimo: Otros","Anónimo: Las mil y una noches","Anónimo: Calila y Dimna"]
           def norm(x):
               return ''.join(c for c in unicodedata.normalize('NFD',x.lower()) if unicodedata.category(c)!='Mn')
           classics={norm(x) for x in classic}
-          rows=json.loads(pathlib.Path('entrada/indice-cuentos.json').read_text())['works']
+          foreign_classics={norm(x) for x in foreign_classic}
+          rows=json.loads(pathlib.Path('entrada/restantes.json').read_text())['works']
+          batch=int(os.environ['LOTE'])
+          selected=rows[(batch-1)*750:batch*750]
+          stop=False
           agent='AteneaPromacos-CatalogIndex/1.0'
           robots=RobotFileParser('https://ciudadseva.com/robots.txt');robots.read()
           delay=max(2,robots.crawl_delay(agent) or 0,robots.crawl_delay('*') or 0)
           out=pathlib.Path('resultado');out.mkdir()
-          selected=[r for r in rows if norm(r['author']) in classics and r['sourceUrl']!='https://ciudadseva.com/texto/a-la-deriva/']
           imported=[];skipped=[]
           misses=0
           def locate_body(soup,row):
@@ -61,10 +115,12 @@ jobs:
           def new_pack():
               global pack,pos,packname
               if pack: pack.close()
-              packname=f'cuentos-clasicos-b02-{len(packs)+1:03}.txt'
+              packname=f'cuentos-restantes-{batch:02}-{len(packs)+1:03}.txt'
               packs.append(packname);pack=(out/packname).open('wb');pos=0
           for row in selected:
               url=row['sourceUrl']
+              if 'lopez nieves' in norm(row['author']):
+                  skipped.append({'id':row['id'],'reason':'autor excluido'});continue
               if not robots.can_fetch(agent,url):
                   skipped.append({'id':row['id'],'reason':'robots'});continue
               time.sleep(delay)
@@ -75,25 +131,39 @@ jobs:
                       soup=BeautifulSoup(payload,'html.parser')
               except HTTPError as e:
                   skipped.append({'id':row['id'],'reason':f'HTTP {e.code}'})
-                  if e.code in (403,429,503): break
+                  if e.code in (403,429,503):
+                      stop=True;break
                   continue
               except (URLError,TimeoutError,ValueError) as e:
                   skipped.append({'id':row['id'],'reason':str(e)});continue
               try:
                   body=locate_body(soup,row)
               except RuntimeError as e:
-                  skipped.append({'id':row['id'],'reason':str(e)}); break
+                  skipped.append({'id':row['id'],'reason':str(e)}); stop=True;break
               if not body:
                   misses+=1
                   if misses<=3:
                       print('Diagnóstico:',row['id'],'bytes',len(payload),'título esperado',row['title'],'título HTML',soup.title.get_text(' ',strip=True)[:160] if soup.title else '(ninguno)','clases de body',soup.body.get('class',[]) if soup.body else [],'contenedores',[(x.name,x.get('class',[])) for x in soup.select('article,main,.entry-content,.text-justify')][:12],flush=True)
                   skipped.append({'id':row['id'],'reason':'sin cuerpo reconocible'})
-                  if misses>=3 and not imported: break
+                  if misses>=8:
+                      stop=True;break
                   continue
               misses=0
               note=' '.join(h.get_text(' ',strip=True) for h in soup.select('.type-texto h6,article h6,main h6'))
-              if re.search(r'traducci[oó]n|traducido|adaptaci[oó]n|versi[oó]n de',note,re.I):
-                  skipped.append({'id':row['id'],'reason':'edición moderna o traducida'});continue
+              # Enlaces ahora públicos: conservar únicamente originales clásicos y ediciones con evidencia de reutilización.
+              note_norm=norm(note)
+              translation=bool(re.search(r'traduccion|traducido|adaptacion|version de',note_norm))
+              old_translation=bool(re.search(r'(?:traduccion|traducido|version)[^.\n]{0,150}(?:publicad[ao] en|edicion de|edicion del ano|version de|traduccion de)\s*(?:1[0-8][0-9]{2}|19[012][0-9]|1930)\b',note_norm))
+              explicit_public=bool(re.search(r'(?:este (?:texto|cuento|relato)|esta (?:obra|traduccion|version|edicion))[^.]{0,100}(?:dominio publico|cc0|creative commons atribucion|cc by(?:-sa)?)',note_norm))
+              if norm(row['author']) in classics and not translation:
+                  basis='original clásico en español'
+              elif norm(row['author']) in foreign_classics and old_translation:
+                  basis='autor clásico y traducción histórica identificada'
+              elif explicit_public and not re.search(r'no comercial|sin obras derivadas|cc by-nc|cc by-nd',note_norm):
+                  basis='reutilización indicada del texto'
+              else:
+                  skipped.append({'id':row['id'],'reason':'texto o edición sin autorización de reutilización comprobable'})
+                  continue
               for x in body.select('script,style,ins,iframe,aside,sup,nav,footer,header,.sharedaddy,.wp-block-buttons,.social-share,.related-posts,.comments'):x.decompose()
               ps=[]
               for p in body.select('p'):
@@ -106,17 +176,17 @@ jobs:
               b=(text+'\n').encode('utf-8')
               if not pack or pos+len(b)>1024*1024:new_pack()
               pack.write(b)
-              imported.append({**row,'status':'stored_pending_drive','pack':packname,'offsetBytes':pos,'lengthBytes':len(b),'sha256':hashlib.sha256(b).hexdigest()})
+              imported.append({**row,'status':'stored_pending_drive','pack':packname,'offsetBytes':pos,'lengthBytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'reuseBasis':basis,'editionNote':note[:1000]})
               pos+=len(b)
               if len(imported)%25==0:print(len(imported),flush=True)
           if pack:pack.close()
-          (out/'manifiesto-clasicos-b02.json').write_text(json.dumps({'selected':len(selected),'imported':len(imported),'works':imported,'skipped':skipped,'packs':packs},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+          (out/f'manifiesto-restantes-{batch:02}.json').write_text(json.dumps({'selected':len(selected),'imported':len(imported),'works':imported,'skipped':skipped,'packs':packs},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
           print('Candidatos:',len(selected),'Textos recuperados:',len(imported),'Paquetes:',len(packs))
-          if not imported: raise SystemExit('No se pudo extraer ningún texto válido; revisar diagnóstico')
+          if stop: raise SystemExit('Extracción detenida por restricciones o respuestas inválidas; no continuar los lotes automáticamente')
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: atenea-cuentos-clasicos-b02
+          name: atenea-cuentos-restantes-${{ matrix.lote }}
           path: resultado/
           retention-days: 7
