@@ -80,3 +80,10 @@ En el relevo anterior solo se había relevado poesía. En ese momento no se hab�
 4. Probar primero una muestra, con búsqueda, tildes, estrofas, navegación móvil, voz y reanudación. Verificar que la lectura no contacte a Ciudad Seva. Informar por separado obras indexadas, almacenadas y comprobadas. No contar permisos pendientes ni enlaces sin texto como lecturas disponibles.
 
 ¡Buen trabajo y un abrazo!
+
+
+## 30/12/2026 — Corrección 2 del lector general: lomo fijo
+
+- Worker activo publicado al 100%: `f053e1c9-78db-4519-9a98-61c3f494295e` (anterior `f3c7c3da-8732-45b4-a27d-f2d698335dff`). Se modificó únicamente el HTML embebido del lector general; ASSETS y MANUALES intactos.
+- En página simple, el retorno ahora despliega la hoja entrante desde la misma bisagra: izquierda para libros y derecha para mangas. Se invierte el progreso del plegado, no el lomo. En página doble se conservan dos espacios iguales y el eje central. `pageSlots` compartido por `size` y `curl.layout`; `bindingRatio` se reinicia al cambiar de libro. Se conserva la proporción original de cada imagen con object-fit.
+- Verificado en producción con La Odisea: doble 5–6 → 7–8 → 5–6, eje x=681,5 CSS px; simple 5 → 6 → 5, mismo x=319,97 y ancho=723,06; canvas de giro activo en ambos sentidos. Pendiente validación táctil en teléfono físico. No se tocaron sonido, diosa, buscadores ni lector de Literatura.
