@@ -4,6 +4,19 @@
   const categories = ['Cuentos','Poemas','Minicuentos','Aforismos','Teatro','Otros textos','Arte de narrar'];
   const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const categoryMap = new Map(categories.map(c => [norm(c), c]));
+  // Illustrative covers drawn from the user's approved reference and surveyed metadata.
+  // These entries are explicitly not published or treated as readable texts.
+  const previewTitles={
+    'Cuentos':[['El almohadón de plumas','Horacio Quiroga'],['El corazón delator','Edgar Allan Poe'],['El ruiseñor y la rosa','Oscar Wilde'],['La sirenita','H. C. Andersen'],['El gato negro','Edgar Allan Poe'],['La gallina degollada','Horacio Quiroga']],
+    'Poemas':[['Cultivo una rosa blanca','José Martí'],['Rima XXI','Gustavo A. Bécquer'],['Sonatina','Rubén Darío'],['A un olmo seco','Antonio Machado'],['Rima LIII','Gustavo A. Bécquer'],['Los motivos del lobo','Rubén Darío']],
+    'Minicuentos':[['A Circe','Julio Torri'],['A enredar los cuentos','Gianni Rodari'],['Abel y Caín','Jorge Luis Borges'],['¡Abrió los ojos!','Juan Ramón Jiménez'],['A través del muro','Virgilio Díaz Grullón'],['A tal palo','Lewis Carroll']],
+    'Aforismos':[['Aforismos','William Blake'],['Aforismos','Miguel de Cervantes'],['Aforismos','Epicteto'],['Aforismos','Epicuro'],['Aforismos','Baltasar Gracián'],['Aforismos','Franz Kafka']],
+    'Teatro':[['La vida es sueño','Pedro Calderón de la Barca'],['Hamlet','William Shakespeare'],['Fuenteovejuna','Lope de Vega'],['Don Juan Tenorio','José Zorrilla'],['El burlador de Sevilla','Tirso de Molina'],['La estrella de Sevilla','Anónimo']],
+    'Otros textos':[['Lazarillo de Tormes','Anónimo'],['El asno de oro','Apuleyo'],['Diccionario del Diablo','Ambrose Bierce'],['Sangre y arena','Vicente Blasco Ibáñez'],['La gaviota','Fernán Caballero'],['Eugenia Grandet','Honoré de Balzac']],
+    'Arte de narrar':[['El arte poética','Aristóteles'],['Decálogo del perfecto cuentista','Horacio Quiroga'],['Método de composición','Edgar Allan Poe'],['Consejos a los jóvenes literatos','Charles Baudelaire'],['Cartas a un joven poeta','Rainer María Rilke'],['La retórica del cuento','Horacio Quiroga']]
+  };
+  const previewRows=categories.flatMap(category=>previewTitles[category].map(([title,author],i)=>({id:'preview:'+category+':'+i,title,author,category,preview:true})));
+
   let selected = '', root, inputQuery='', status='idle', rows=[], pending=null, openReader=null, lastAttempt=0;
   const limits=new Map();
   function el(tag, cls, content) {
@@ -38,16 +51,31 @@
       .finally(()=>{pending=null;if(root?.isConnected)paint()});
     return pending;
   }
+  function showPending(item) {
+    const dialog=el('dialog','lit-preview-dialog');
+    dialog.setAttribute('aria-label',item.title);
+    const close=el('button','lit-preview-close','×');close.type='button';close.setAttribute('aria-label','Cerrar');
+    const title=el('h2','',item.title),author=el('i','',item.author);
+    const note=el('p','','El texto aún se está incorporando a la biblioteca.');
+    close.onclick=()=>dialog.close();
+    dialog.append(close,title,author,note);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);dialog.showModal();
+  }
   function makeCard(item,i) {
-    const node=el(openReader?'button':'div','lit-card');
-    node.dataset.tone=String(i%4);node.title=item.title+' — '+item.author;
+    const node=el('button','lit-card');
+    const palette=item.category==='Poemas'?[2,3,1,2,3,1]:[0,1,2,3,1,2];
+    node.dataset.tone=String(palette[i%palette.length]);
+    node.title=item.title+' — '+item.author;node.type='button';
     node.append(el('strong','',item.title),el('hr'),el('i','',item.author));
-    if(openReader){node.type='button';node.onclick=()=>openReader(item);}
+    node.onclick=()=>!item.preview&&openReader?openReader(item):showPending(item);
     return node;
   }
   function paint() {
     if(!root?.isConnected)return;
-    root.replaceChildren(el('h1','lit-title','Literatura'));
+    const header=el('div','lit-titlebar');header.append(el('h1','lit-title','Literatura'));
+    if(categories.some(cat=>!rows.some(r=>r.category===cat)))header.append(el('span','lit-preview-note','Textos en preparación'));
+    root.replaceChildren(header);
     const tabs=el('div','lit-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Categorías literarias');
     for(const cat of categories){
       const button=el('button','lit-tab',cat);button.type='button';button.setAttribute('aria-pressed',String(selected===cat));
@@ -56,7 +84,9 @@
     }
     root.append(tabs);
     const term=norm(inputQuery),words=term.split(/\s+/).filter(Boolean);
-    const filtered=rows.filter(item=>words.every(w=>norm(item.title+' '+item.author+' '+item.category).includes(w)));
+    const available=new Set(rows.map(r=>r.category));
+    const visible=rows.concat(previewRows.filter(r=>!available.has(r.category)));
+    const filtered=visible.filter(item=>words.every(w=>norm(item.title+' '+item.author+' '+item.category).includes(w)));
     for(const cat of selected?[selected]:categories){
       const sec=el('section','lit-section'+(selected?' is-selected':''));sec.append(el('h2','lit-heading',cat));
       const data=filtered.filter(item=>item.category===cat);
