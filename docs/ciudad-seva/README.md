@@ -1,3 +1,9 @@
+## Estado vigente — 30/12/2026, 12:01 Argentina
+- Martín habilitó acceso público de lectura por enlace a la carpeta Cuentos de su Drive de autor. Confirmado por metadatos. No tocar profesorozunamartin.
+- **690 cuentos publicados**: 689 del manifiesto público `catalogo-cuentos-clasicos.json` (ID 11LSoLn5ntVdPi5VSZg0BoE0DXKCaMx3p) y A la deriva como TXT independiente. Worker versión `e4b37c95-fd5b-4aac-ab27-7667f485b1d3` (100 %). El catálogo consulta el manifiesto original cada 60 s y la lectura utiliza el rango del TXT original en Drive, con validación de tamaño y SHA-256; sin duplicar archivos en R2. Ninguna llamada a Ciudad Seva en la lectura. Se conservó el resto del Worker. 
+- Pruebas: los 690 rangos/hash pasaron localmente con respuesta 200 y 206; el catálogo público devolvió exactamente 690 entradas. Verificados en navegador las portadas de Cuentos y los lectores de A la deriva y A bordo (ambos paginados). Pendiente prueba en móvil real y conexión de las otras categorías cuando sus manifiestos y textos estén listos. El lector antiguo y la diosa quedaron intactos. El cartel general «Textos en preparación» corresponde a categorías aún pendientes.
+- Fuente actual: [backend-literatura.mjs](ui/backend-literatura.mjs). Antes de cambios futuros, volver a consultar Worker activo y preservar las demás funciones; las notas de R2 y permisos pendientes de abajo son históricas y quedan superadas.
+
 # Atenea Promacos · Relevo de Ciudad Seva
 
 ¡Hola, colega! Este directorio reúne el inventario, las fuentes y el estado vigente para retomar Atenea.
