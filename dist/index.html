@@ -90,6 +90,17 @@ html.reading{overflow:hidden}#work{position:fixed;inset:0;background:#03142d;col
 .atenea-night .sky-east .distant-light:after{left:94.5%;top:22%;height:30%;width:4.6%}
 @keyframes atenea-olympus-lightning{0%,28%,35%,100%{opacity:0}29.4%{opacity:.94}31%{opacity:.53}33%{opacity:.18}}
 @media(max-width:700px){.atenea-night .cloud-one{left:18%;top:15%}.atenea-night .cloud-two{left:27%;top:32%}#libraryCatalog header>.atenea-night{mask-image:linear-gradient(#000 0%,#000 35%,#0008 65%,transparent 95%);-webkit-mask-image:linear-gradient(#000 0%,#000 35%,#0008 65%,transparent 95%)}}
+/* Integración atmosférica: las máscaras desaparecen gradualmente antes del mármol. */
+#libraryCatalog header>.atenea-night{mix-blend-mode:screen}
+.atenea-night .night-scene{mask-image:linear-gradient(#000 0%,#000 62%,transparent 82%);-webkit-mask-image:linear-gradient(#000 0%,#000 62%,transparent 82%)}
+.atenea-night .sky-west{clip-path:none;mask-image:linear-gradient(90deg,#000 0%,#000 46%,#000a 51%,transparent 56%);-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 46%,#000a 51%,transparent 56%)}
+.atenea-night .sky-east{clip-path:none;mask-image:linear-gradient(90deg,transparent 89%,#0007 92%,#000 96%);-webkit-mask-image:linear-gradient(90deg,transparent 89%,#0007 92%,#000 96%)}
+.atenea-night .night-cloud{mix-blend-mode:screen}
+.atenea-night .distant-light:after{display:none!important}
+.atenea-night .distant-light{background:radial-gradient(ellipse 15% 18% at 46% 43%,#c6dfff8f 0%,#829ddd4d 30%,#7a8ec827 52%,transparent 86%)}
+.atenea-night .sky-east .distant-light{background:radial-gradient(ellipse 10% 18% at 96% 38%,#c6dfff8a,#829ddd4d 32%,transparent 83%)}
+.atenea-night .lightning-filaments{position:absolute;left:32%;top:13%;width:25%;height:42%;opacity:.87;mask-image:radial-gradient(ellipse at 52% 52%,#000 15%,#000b 58%,transparent 91%);-webkit-mask-image:radial-gradient(ellipse at 52% 52%,#000 15%,#000b 58%,transparent 91%)}
+.atenea-night .sky-east .lightning-filaments{left:88%;top:12%;width:20%;height:41%}
 </style><link rel="stylesheet" href="fichas.css">
 <body><div id="libraryCatalog"><header><div class="atenea-night" aria-hidden="true"><div class="night-scene"><div class="sky-west"><i class="sky-star" style="--x:7%;--y:13%;--s:1px;--d:5s;--delay:-0s"></i><i class="sky-star" style="--x:12%;--y:31%;--s:1.4px;--d:12s;--delay:-1.37s"></i><i class="sky-star" style="--x:18%;--y:8%;--s:1.8px;--d:8s;--delay:-2.74s"></i><i class="sky-star" style="--x:21%;--y:41%;--s:1.2px;--d:15s;--delay:-4.11s"></i><i class="sky-star" style="--x:28%;--y:19%;--s:2px;--d:11s;--delay:-5.48s"></i><i class="sky-star" style="--x:33%;--y:5%;--s:1px;--d:7s;--delay:-6.8500000000000005s"></i><i class="sky-star" style="--x:36%;--y:29%;--s:1.4px;--d:14s;--delay:-8.22s"></i><i class="sky-star" style="--x:40%;--y:11%;--s:1.8px;--d:10s;--delay:-9.59s"></i><i class="sky-star" style="--x:44%;--y:36%;--s:1.2px;--d:6s;--delay:-10.96s"></i><i class="sky-star" style="--x:47%;--y:15%;--s:2px;--d:13s;--delay:-1.3300000000000018s"></i><i class="sky-star" style="--x:49%;--y:25%;--s:1px;--d:9s;--delay:-2.700000000000001s"></i><i class="sky-star" style="--x:51%;--y:7%;--s:1.4px;--d:5s;--delay:-4.07s"></i><i class="sky-star" style="--x:53%;--y:18%;--s:1.8px;--d:12s;--delay:-5.440000000000001s"></i><i class="sky-star" style="--x:54%;--y:33%;--s:1.2px;--d:8s;--delay:-6.810000000000002s"></i><i class="sky-star" style="--x:55%;--y:43%;--s:2px;--d:15s;--delay:-8.18s"></i><i class="sky-star" style="--x:56%;--y:12%;--s:1px;--d:11s;--delay:-9.55s"></i><i class="sky-star" style="--x:8%;--y:49%;--s:1.4px;--d:7s;--delay:-10.920000000000002s"></i><i class="sky-star" style="--x:31%;--y:38%;--s:1.8px;--d:14s;--delay:-1.2900000000000027s"></i><i class="sky-star" style="--x:17%;--y:21%;--s:1.2px;--d:10s;--delay:-2.6600000000000037s"></i><i class="sky-star" style="--x:46%;--y:48%;--s:2px;--d:6s;--delay:-4.030000000000001s"></i><i class="sky-star" style="--x:50%;--y:45%;--s:1px;--d:13s;--delay:-5.400000000000002s"></i><div class="night-cloud cloud-one"></div><div class="night-cloud cloud-two"></div><div class="distant-light"></div></div><div class="sky-east"><i class="sky-star" style="--x:91%;--y:7%;--s:1px;--d:5s;--delay:-0s"></i><i class="sky-star" style="--x:93%;--y:17%;--s:1.4px;--d:12s;--delay:-1.37s"></i><i class="sky-star" style="--x:96%;--y:9%;--s:1.8px;--d:8s;--delay:-2.74s"></i><i class="sky-star" style="--x:98%;--y:25%;--s:1.2px;--d:15s;--delay:-4.11s"></i><i class="sky-star" style="--x:92%;--y:30%;--s:2px;--d:11s;--delay:-5.48s"></i><i class="sky-star" style="--x:97%;--y:41%;--s:1px;--d:7s;--delay:-6.8500000000000005s"></i><div class="night-cloud cloud-three"></div><div class="distant-light"></div></div></div></div><article><small>BIBLIOTECA DIGITAL</small><h1>Atenea<span>Promacos</span></h1>
 <form id="librarySearch" class="library-search" role="search">
@@ -104,7 +115,50 @@ html.reading{overflow:hidden}#work{position:fixed;inset:0;background:#03142d;col
  <button type="button" data-theme="essay" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7l10-5Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></svg>Ensayo</button>
  <button type="button" data-theme="history" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-6 10 6H2ZM4 10h16M5 10v9m5-9v9m4-9v9m5-9v9M3 19h18M2 22h20"/></svg>Historia</button>
  <button type="button" data-theme="science" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="11" ry="4.5"/><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(120 12 12)"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>Ciencia</button>
-</div></article></header>
+</div></article></header><script id="atenea-storm-filaments">
+(()=>{
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const layers=document.querySelectorAll('#libraryCatalog .atenea-night .distant-light');
+ for(const [n,layer] of [...layers].entries()){
+  const canvas=document.createElement('canvas');canvas.className='lightning-filaments';canvas.width=460;canvas.height=260;canvas.setAttribute('aria-hidden','true');layer.append(canvas);
+  const ctx=canvas.getContext('2d');if(!ctx)continue;
+  let seed=84619+n*3951;
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+  const between=(a,b)=>a+(b-a)*random();
+  function channel(a,b,depth,variation){
+   if(depth===0)return [a,b];
+   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+   const offset=between(-variation,variation),along=between(.42,.58);
+   const mid={x:a.x+dx*along-dy/len*offset,y:a.y+dy*along+dx/len*offset};
+   return channel(a,mid,depth-1,variation*.55).slice(0,-1).concat(channel(mid,b,depth-1,variation*.55))
+  }
+  function paint(points,width,alpha){
+   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+   for(let i=1;i<points.length;i++){
+    const p=points[i-1],q=points[i],t=i/(points.length-1);
+    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
+    ctx.strokeStyle='rgba(166,199,255,'+(alpha*.29)+')';ctx.lineWidth=Math.max(.6,width*(1-t*.67)*4);ctx.shadowColor='#a4bdff';ctx.shadowBlur=5;ctx.stroke();
+    ctx.strokeStyle='rgba(233,245,255,'+(alpha*(1-t*.45))+')';ctx.lineWidth=Math.max(.25,width*(1-t*.70));ctx.shadowBlur=0;ctx.stroke()
+   }
+   ctx.restore()
+  }
+  function draw(){
+   ctx.clearRect(0,0,460,260);
+   const a={x:between(65,125),y:between(8,45)},b={x:between(245,350),y:between(182,252)};
+   const trunk=channel(a,b,6,42);paint(trunk,1.45,.89);
+   for(let j=0;j<5;j++){
+    const at=trunk[Math.round(between(8,46))],sign=j%2===0?-1:1;
+    const end={x:at.x+sign*between(45,125),y:at.y+between(34,105)};
+    const branch=channel(at,end,4,between(13,26));paint(branch,.78,.64);
+    if(j<3){
+     const sub=branch[Math.round(between(4,11))];paint(channel(sub,{x:sub.x+sign*between(18,50),y:sub.y+between(18,48)},3,11),.40,.48)
+    }
+   }
+  }
+  draw();layer.addEventListener('animationiteration',draw)
+ }
+})();
+</script>
 <nav aria-label="Biblioteca"><button type="button" id="home" class="active">Inicio</button>
  <select id="genreFilter" aria-label="Filtrar por género"><option value="">Géneros</option></select>
  <button type="button" id="authorsToggle" aria-expanded="false" aria-controls="authorsPanel">Autores</button>
