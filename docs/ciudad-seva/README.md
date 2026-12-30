@@ -2,6 +2,12 @@
 
 ¡Hola, colega! Este directorio reúne el inventario, las fuentes y el estado vigente para retomar Atenea.
 
+## Actualización visual — 30/12/2026
+- Martín autorizó **sólo el primer paso**: pestaña Literatura, siete categorías y diseño de tarjetas. Publicado y verificado en el sitio activo. Versión de Cloudflare generada: `323314ae-4f78-4410-9489-d5abe96e15f3` (11:34 UTC). El HTML preexistente se conservó byte a byte salvo dos inserciones puntuales en navegación/render y el módulo de Literatura al final. No se modificó la diosa, animación, lector actual, catálogo, rutas de backend ni Drive.
+- Fuentes independientes: [CSS](ui/literatura.css) y [JS](ui/literatura.js). El Worker las incluye dentro de `olympusHTML`; no sustituirlo por dist. La pestaña filtra las siete secciones y permite usar el buscador habitual para la colección literaria. Se verificó navegación y filtro Poemas en el sitio público, así como sintaxis de los scripts; el diseño móvil está definido por media queries, aún sin prueba en dispositivo real.
+- El catálogo visual espera una respuesta JSON same-origin de `GET /api/literatura/catalogo`, array o `{"items":[{"id":"identificador-estable","title":"Título","author":"Autor","category":"Cuentos","status":"published"}]}`. Categorías exactas: Cuentos, Poemas, Minicuentos, Aforismos, Teatro, Otros textos, Arte de narrar. No incluir fichas de sólo metadatos, ni Luis López Nieves. No publicar IDs de archivos privados ni enlaces de Drive en el cliente. El endpoint aún no existe y las categorías muestran «Textos en preparación». Un colaborador distinto está subiendo los textos. Acordar con él el contrato antes de implementar las rutas; no duplicar su trabajo.
+- **Pendiente segundo paso:** lector de Literatura exclusivo para textos en Drive (no el lector PDF actual), con `window.AteneaLiteratura.setReader(fn)` como conexión frontend; luego enlace real al catálogo y cuerpos guardados. Aún no se implementó ni se publicó el nuevo lector. El lector de libros y enlaces existente debe quedar intacto.
+
 ## Estado actualizado — 30/12/2026, 01:09 (Argentina)
 
 **Pausa solicitada por Martín. No iniciar nuevas importaciones ni desplegar el lector de Ciudad Seva hasta retomar.** La ejecución ya iniciada seguía activa al comprobarla: el conector GitHub no ofrece cancelación y la sesión web estaba sin iniciar. No afirmar que se canceló. Si hay que detenerla, usar Cancel workflow desde GitHub con una sesión autenticada; si termina por sí sola, conservar inventario y revisar artefacto antes de continuar.
