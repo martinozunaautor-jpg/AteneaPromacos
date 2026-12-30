@@ -283,7 +283,11 @@ soundButton.onclick=()=>{muted=!muted;soundIcon();try{localStorage.setItem('aten
 function stopTurn(){
  cancelAnimationFrame(turnFrame);overlay?.remove();overlay=null;sheet.style.removeProperty("opacity")
 }
-function curl(direction){
+const mobileReader=matchMedia('(pointer:coarse), (hover:none) and (max-width:850px)');
+const readerStyle=document.createElement('style');
+readerStyle.textContent='@media '+mobileReader.media+'{#work #before,#work #after{display:none!important}}';
+document.head.append(readerStyle);
+function curl(direction,gesture){
  stopTurn();
  if(scale>1||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const images=[...sheet.querySelectorAll(':scope > img')];if(!images.length)return;
@@ -304,6 +308,52 @@ function curl(direction){
  overlay=layer;work.append(layer);
  let progress=0,preview=null,dragging=false;
  const active=()=>overlay===layer;
+ // Measure inward from the touched edge. Reflect the lifted paper across the crease.
+ const mobile=gesture?.finger&&mobileReader.matches&&height>0&&right>left;
+ const anchor=mobile?Math.max(0,Math.min(1,(gesture.y-box.top-top)/height)):.5;
+ let deltaY=0,settling=false;
+ function drawCorner(p,span){
+  if(p<=0){ctx.drawImage(paper,0,0,w,h);return}
+  if(p>=1)return;
+  const dx=span*p, bias=1-2*anchor;
+  const vertical=Math.max(-.85,Math.min(.85,deltaY/Math.max(36,dx)));
+  const slope=Math.max(-.95,Math.min(.95,.72*bias+.62*vertical))*(1-p)**1.4;
+  const angle=Math.atan(slope),cos=Math.cos(angle),sin=Math.sin(angle);
+  const originY=top+(slope<0?height:0);
+  const extent=span*cos+height*Math.abs(sin);
+  const tail=Math.max(0,(p-.55)/.45);
+  const crease=dx/(2*cos)+span*.5*tail*tail;
+  const r=2*(span+height),edge=direction>0?left:right;
+  const depth=Math.min(42,span*.13,crease*.85,Math.max(0,extent-crease));
+  ctx.save();
+  ctx.beginPath();ctx.rect(left,top,span,height);ctx.clip();
+  ctx.translate(edge,originY);ctx.scale(-direction,1);ctx.rotate(angle);
+  function printSheet(){
+   ctx.rotate(-angle);ctx.scale(-direction,1);ctx.translate(-edge,-originY);
+   ctx.drawImage(paper,0,0,w,h)
+  }
+  ctx.save();ctx.beginPath();ctx.rect(crease,-r,r,2*r);ctx.clip();printSheet();ctx.restore();
+  if(depth>.01){
+   const shadow=ctx.createLinearGradient(crease-depth,0,crease,0);
+   shadow.addColorStop(0,'rgba(0,0,0,0)');shadow.addColorStop(1,'rgba(0,0,0,.38)');
+   ctx.fillStyle=shadow;ctx.fillRect(crease-depth,-r,depth,2*r)
+  }
+  ctx.translate(2*crease,0);ctx.scale(-1,1);
+  ctx.beginPath();ctx.rect(-r,-r,r+crease,2*r);ctx.clip();
+  ctx.save();ctx.rotate(-angle);ctx.scale(-direction,1);ctx.translate(-edge,-originY);
+  ctx.beginPath();ctx.rect(left,top,span,height);
+  ctx.shadowColor='#0005';ctx.shadowBlur=10;ctx.fillStyle='#f3eddf';ctx.fill();
+  ctx.shadowBlur=0;ctx.globalAlpha=.105;ctx.drawImage(paper,0,0,w,h);ctx.restore();
+  if(depth>.01){
+   const roll=ctx.createLinearGradient(crease-depth,0,crease,0);
+   ['#967e5800','#fffdf2aa','#e2d4bb55','#604d3699'].forEach((color,i)=>roll.addColorStop(i/3,color));
+   ctx.rotate(-angle);ctx.scale(-direction,1);ctx.translate(-edge,-originY);
+   ctx.beginPath();ctx.rect(left,top,span,height);ctx.clip();
+   ctx.translate(edge,originY);ctx.scale(-direction,1);ctx.rotate(angle);
+   ctx.fillStyle=roll;ctx.fillRect(crease-depth,-r,depth,2*r)
+  }
+  ctx.restore()
+ }
  function draw(p){
   if(!active())return;
   const lift=Math.sin(Math.PI*p),span=right-left;
@@ -317,6 +367,7 @@ function curl(direction){
     preview.forEach((im,i)=>{const pw=ph*widths[i];ctx.drawImage(im,pos,(h-ph)/2,pw,ph);pos+=pw})
    }else{ctx.fillStyle='#142327';ctx.fillRect(left,top,span,height)}
   }
+  if(mobile){drawCorner(p,span);return}
   ctx.save();
   if(direction>0){ctx.translate(w,0);ctx.scale(-1,1)}
   ctx.save();ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x+bow,top);ctx.quadraticCurveTo(x-bow,top+height*.52,x,top+height);ctx.lineTo(0,h);ctx.closePath();ctx.clip();
@@ -335,8 +386,9 @@ function curl(direction){
   }
   ctx.restore()
  }
- function move(value){
-  if(!active())return;
+ function move(value,dy=deltaY){
+  if(!active()||settling)return;
+  deltaY=dy;
   progress=value;cancelAnimationFrame(turnFrame);
   turnFrame=requestAnimationFrame(()=>draw(progress))
  }
@@ -353,6 +405,7 @@ function curl(direction){
  function finish(end){
   if(!active())return;
   cancelAnimationFrame(turnFrame);
+  settling=true;
   const from=progress,start=performance.now(),duration=130+Math.abs(end-from)*360;
   function tick(now){
    if(!active())return;
@@ -378,7 +431,7 @@ sheet.addEventListener('touchstart',e=>{
  if(!activeFile||downloadBusy||scale>1||e.touches.length!==1||e.target.closest('button,a,input,.reading-options'))return;
  stopTurn();
  const p=e.touches[0];
- touch={x:p.clientX,y:p.clientY,id:p.identifier,token:version,peak:0,width:sheet.clientWidth}
+ touch={finger:true,x:p.clientX,y:p.clientY,id:p.identifier,token:version,peak:0,width:sheet.clientWidth}
 },{passive:true});
 sheet.addEventListener('touchcancel',cancelDrag);
 function follow(e,p){
@@ -391,11 +444,11 @@ function follow(e,p){
   d.dir=Math.sign(dx);d.step=works[kind].type==='manga'?d.dir:-d.dir;
   if(el(d.step>0?'after':'before').disabled){cancelDrag();return}
   d.target=Math.max(1,page+d.step*(pair?2:1));
-  try{d.leaf=curl(d.dir);d.leaf?.reveal(d.target)}catch{stopTurn();d.leaf=null}
+  try{d.leaf=curl(d.dir,d);d.leaf?.reveal(d.target)}catch{stopTurn();d.leaf=null}
  }
  if(e.cancelable)e.preventDefault();
  d.distance=Math.max(0,dx*d.dir);d.peak=Math.max(d.peak,d.distance);
- d.leaf?.move(Math.min(1,d.distance/d.width))
+ d.leaf?.move(Math.min(1,d.distance/d.width),p.clientY-d.y)
 }
 sheet.addEventListener('touchmove',e=>{
  if(!touch)return;
