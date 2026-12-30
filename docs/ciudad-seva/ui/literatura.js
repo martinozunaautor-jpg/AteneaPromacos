@@ -78,7 +78,7 @@
   }
   function updatePhotoCredit(){
     const link=root?.querySelector('.lit-photo-credit'),photo=portraits[activeAuthor];
-    if(link&&photo?.file){link.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(photo.file.replace(/ /g,'_'));link.textContent=photo.credit?'Retrato: '+photo.credit:'Fuente del retrato';link.hidden=false;}
+    if(link&&photo?.file){link.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(photo.file.replace(/ /g,'_'));link.textContent=photo.credit?'Retrato: '+photo.credit:'Retrato · Wikimedia Commons';link.hidden=false;}
   }
   function portrait(author,cls=''){
     const n=el('div','lit-portrait '+cls);n.dataset.litPortrait=author;n.setAttribute('aria-hidden','true');
@@ -131,28 +131,51 @@
   }
   function renderProfile(map){
     const items=map.get(activeAuthor)||[];if(!items.length){activeAuthor='';return paint()}
-    const back=el('button','lit-author-back','← Volver a escritores');back.type='button';back.onclick=()=>{activeAuthor='';paint();const target=Array.from(root.querySelectorAll('[data-lit-author]')).find(x=>x.dataset.litAuthor===returnFocus);target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'})};
+    const back=el('button','lit-author-back');back.type='button';back.setAttribute('aria-label','Volver a escritores');back.title='Volver a escritores';
+    back.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
+    back.onclick=()=>{activeAuthor='';paint();const target=Array.from(root.querySelectorAll('[data-lit-author]')).find(x=>x.dataset.litAuthor===returnFocus);target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'})};
     root.append(back);
     const head=el('div','lit-author-hero');head.append(portrait(activeAuthor,'lit-portrait-large'));
     const bio=el('div','lit-author-info');bio.append(el('h1','lit-profile-name',activeAuthor));
-    const p=profiles[activeAuthor];
+    const p=profiles[activeAuthor];const books=otherBooks(activeAuthor,items);
     if(p){bio.append(el('p','lit-profile-dates',p[0]+' · '+p[1]),el('p','lit-profile-bio',p[2]));}
-    const books=otherBooks(activeAuthor,items);bio.append(el('p','lit-profile-total',items.length.toLocaleString('es-AR')+' '+(items.length===1?'texto':'textos')+' en Literatura'+(books.length?' · '+books.length.toLocaleString('es-AR')+' en el catálogo general':'')));
-    if(p){const link=el('a','lit-source','Más sobre el autor');link.href='https://es.wikipedia.org/wiki/'+encodeURIComponent(p[3].replace(/ /g,'_'));link.target='_blank';link.rel='noopener noreferrer';bio.append(link);const credit=el('a','lit-source lit-photo-credit','Fuente del retrato');credit.target='_blank';credit.rel='noopener noreferrer';credit.hidden=true;bio.append(credit)}
-    head.append(bio);root.append(head);updatePhotoCredit();
-    const search=el('input','lit-author-search');search.type='search';search.placeholder='Buscar una obra de '+activeAuthor;search.setAttribute('aria-label',search.placeholder);
-    root.append(search);const results=el('div','lit-works');root.append(results);
+    bio.append(el('p','lit-profile-total',(items.length+books.length).toLocaleString('es-AR')+' '+(items.length+books.length===1?'obra':'obras')+' disponibles'));
+    const tabs=el('div','lit-profile-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ficha del escritor');
+    const pane=el('div','lit-profile-pane');pane.id='lit-profile-panel';pane.setAttribute('role','tabpanel');
+    const footer=el('div','lit-profile-footer');
+    const credits=el('button','lit-credits','Créditos');credits.type='button';
+    const dlg=el('dialog','lit-credits-dialog');dlg.setAttribute('aria-label','Créditos');
+    const close=el('button','lit-credit-close','×');close.type='button';close.setAttribute('aria-label','Cerrar créditos');close.onclick=()=>dlg.close();
+    dlg.append(close,el('h3','','Créditos'));
+    if(p){const link=el('a','lit-credit-link','Referencia biográfica · Wikipedia');link.href='https://es.wikipedia.org/wiki/'+encodeURIComponent(p[3].replace(/ /g,'_'));link.target='_blank';link.rel='noopener noreferrer';dlg.append(link)}
+    const credit=el('a','lit-credit-link lit-photo-credit');credit.target='_blank';credit.rel='noopener noreferrer';credit.hidden=true;dlg.append(credit);
+    dlg.append(el('p','lit-credit-note','Textos de Literatura: Ciudad Seva.'));
+    credits.onclick=()=>dlg.showModal();dlg.addEventListener('close',()=>credits.focus());footer.append(credits,dlg);
+    const results=el('div','lit-works');root.classList.add('lit-profile-open');
+    const search=el('input','lit-author-search lit-profile-search');search.type='search';search.placeholder='Buscar entre sus obras…';search.setAttribute('aria-label','Buscar una obra de '+activeAuthor);
+    let choice='Obras';
     function draw(){
       const term=norm(search.value);results.replaceChildren();
       for(const cat of categories){const data=items.filter(i=>i.category===cat&&norm(i.title).includes(term)).sort((a,b)=>collator.compare(a.title,b.title));if(data.length)results.append(cardsSection(cat,data))}
-      const old=books.filter(b=>norm(b.t).includes(term));if(old.length)results.append(cardsSection('Libros del catálogo',old,true));
+      const old=books.filter(b=>norm(b.t).includes(term));if(old.length)results.append(cardsSection('Libros',old,true));
       if(!results.childElementCount)results.append(el('p','lit-empty','No hay obras que coincidan con la búsqueda.'));
     }
-    search.oninput=draw;draw();
+    const labels=['Obras','Biografía','Trayectoria','Legado'];
+    function choose(label){
+      choice=label;for(const b of tabs.children){const active=b.textContent===label;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;}
+      pane.setAttribute('aria-labelledby','lit-profile-tab-'+labels.indexOf(label));pane.replaceChildren();
+      results.hidden=label!=='Obras';
+      if(label==='Obras'){pane.append(search);draw()}
+      else if(label==='Biografía'&&p){pane.append(el('p','lit-panel-prose',p[2]))}
+      else pane.append(el('p','lit-panel-prose lit-panel-muted','Por completar.'));
+    }
+    labels.forEach((label,i)=>{const b=el('button','lit-profile-tab',label);b.type='button';b.id='lit-profile-tab-'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls',pane.id);b.onclick=()=>choose(label);b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const x=e.key==='Home'?0:e.key==='End'?labels.length-1:(i+(e.key==='ArrowRight'?1:-1)+labels.length)%labels.length;choose(labels[x]);tabs.children[x].focus()};tabs.append(b)});
+    search.oninput=draw;
+    bio.append(tabs,pane,footer);head.append(bio);root.append(head,results);updatePhotoCredit();choose(choice);
   }
   function paint(){
     if(!root?.isConnected)return;
-    const map=authors();root.replaceChildren();
+    const map=authors();root.replaceChildren();root.classList.remove('lit-profile-open');
     if(activeAuthor)return renderProfile(map);
     const header=el('div','lit-titlebar');header.append(el('h1','lit-title','Literatura'));root.append(header);
     const tabs=el('div','lit-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Categorías literarias');
