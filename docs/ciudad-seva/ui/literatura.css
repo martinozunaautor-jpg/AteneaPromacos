@@ -1,0 +1,27 @@
+/* Atenea · Literatura. All styles scoped; existing catalog and readers untouched. */
+#ateneaLiteratura{color:#fff7e4;padding:24px 0 28px;font-family:Georgia,'Times New Roman',serif;min-width:0}
+#ateneaLiteratura *{box-sizing:border-box}
+#ateneaLiteratura .lit-title{font:600 clamp(32px,3.2vw,50px)/1.1 Georgia,serif;margin:0 0 20px;letter-spacing:-.025em;color:#fff3db}
+#ateneaLiteratura .lit-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:11px;margin:0 0 26px;overflow:visible}
+#ateneaLiteratura .lit-tab{justify-content:center;min-height:43px;white-space:normal;text-align:center;padding:8px 6px;border:1px solid #e7c27e;border-radius:6px;background:#06192d;color:#fff5de;font:clamp(14px,1.25vw,20px)/1.2 Georgia,serif;transition:background .18s,color .18s}
+#ateneaLiteratura .lit-tab:is(:hover,:focus-visible){background:#28374a;color:#ffdf9e}
+#ateneaLiteratura .lit-tab[aria-pressed="true"]{background:#e7c27e;color:#082035;box-shadow:0 0 18px #e7c27e20}
+#ateneaLiteratura .lit-tab:focus-visible,#ateneaLiteratura .lit-card:focus-visible{outline:2px solid #fff3d2;outline-offset:3px}
+#ateneaLiteratura .lit-section{margin:0 0 26px}
+#ateneaLiteratura .lit-heading{display:flex;align-items:center;gap:15px;margin:0 0 12px;font:600 clamp(25px,2.05vw,35px)/1.15 Georgia,serif;color:#fff4df}
+#ateneaLiteratura .lit-heading:after{content:'';height:1px;flex:1;background:#d6b671;opacity:.85}
+#ateneaLiteratura .lit-rail{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 5 * 12px)/6);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#80663c transparent;padding:2px 1px 10px}
+#ateneaLiteratura .lit-section.is-selected .lit-rail{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}
+#ateneaLiteratura .lit-card{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;min-width:0;min-height:132px;aspect-ratio:1.72;padding:15px 10px;text-align:center;white-space:normal;border:1px solid #d7b36d;border-radius:7px;background:linear-gradient(125deg,#0a3041,#0b2238 68%);box-shadow:inset 0 0 22px #0006,0 3px 8px #0003;scroll-snap-align:start;isolation:isolate;overflow:hidden;color:#fff4dc}
+#ateneaLiteratura .lit-card:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(0deg,#ffffff04 0px,#ffffff04 1px,transparent 1px,transparent 3px),repeating-linear-gradient(90deg,#00000010 0px,#00000010 1px,transparent 1px,transparent 4px)}
+#ateneaLiteratura .lit-card[data-tone="1"]{background:linear-gradient(130deg,#572628,#361c26)}
+#ateneaLiteratura .lit-card[data-tone="2"]{background:linear-gradient(130deg,#163e3b,#102925)}
+#ateneaLiteratura .lit-card[data-tone="3"]{background:linear-gradient(130deg,#142f56,#0f203b)}
+#ateneaLiteratura .lit-card strong{font:600 clamp(16px,1.47vw,24px)/1.08 Georgia,serif;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#ateneaLiteratura .lit-card i{font:italic clamp(13px,1.1vw,18px)/1.15 Georgia,serif;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#ateneaLiteratura .lit-card hr{border:0;background:#e7c27e;width:43px;height:1px;margin:0;flex-shrink:0}
+#ateneaLiteratura button.lit-card:hover{filter:brightness(1.17);transform:translateY(-1px)}
+#ateneaLiteratura .lit-empty{margin:0 0 10px;min-height:64px;display:flex;align-items:center;padding:14px 16px;border:1px solid #d6b67125;border-radius:6px;color:#a9b6c8;font:15px/1.4 Georgia,serif;background:#07192a66}
+#ateneaLiteratura .lit-more{margin:10px auto 0;padding:9px 16px;border:1px solid #d6b67188;border-radius:6px;color:#e7c27e}
+@media(max-width:1000px){#ateneaLiteratura .lit-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}#ateneaLiteratura .lit-rail{grid-auto-columns:calc((100% - 3 * 12px)/4)}#ateneaLiteratura .lit-section.is-selected .lit-rail{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){#ateneaLiteratura{padding-top:20px}#ateneaLiteratura .lit-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:24px}#ateneaLiteratura .lit-tab:last-child{grid-column:1/-1}#ateneaLiteratura .lit-tab{min-height:40px;font-size:16px}#ateneaLiteratura .lit-rail{grid-auto-columns:calc((100% - 12px)/2)}#ateneaLiteratura .lit-section.is-selected .lit-rail{grid-template-columns:repeat(2,minmax(0,1fr))}#ateneaLiteratura .lit-card{min-height:113px;padding:12px 8px;gap:8px}#ateneaLiteratura .lit-card strong{font-size:17px}#ateneaLiteratura .lit-card i{font-size:14px}}
