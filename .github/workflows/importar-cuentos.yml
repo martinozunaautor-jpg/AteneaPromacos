@@ -1,4 +1,4 @@
-name: Recuperar cuentos adicionales para Drive
+name: Recuperar cuentos adicionales para Drive (extractor corregido)
 on:
   push:
     branches: [importacion-literatura-cuentos]
@@ -41,6 +41,22 @@ jobs:
           out=pathlib.Path('resultado');out.mkdir()
           selected=[r for r in rows if norm(r['author']) in classics and r['sourceUrl']!='https://ciudadseva.com/texto/a-la-deriva/']
           imported=[];skipped=[]
+          misses=0
+          def locate_body(soup,row):
+              heading=' '.join(x.get_text(' ',strip=True) for x in soup.select('h1,h2,.entry-title'))
+              page_title=soup.title.get_text(' ',strip=True) if soup.title else ''
+              identity=norm(heading+' '+page_title)
+              if any(x in identity for x in ('just a moment','access denied','attention required','captcha','verifica que eres humano')):
+                  raise RuntimeError('Página de restricción o comprobación de acceso: detener')
+              def title_key(x): return re.sub(r'[^a-z0-9]+',' ',norm(x)).strip()
+              expected=title_key(row['title'])
+              matched=bool(expected and expected in title_key(identity))
+              if not matched: return None
+              for sel in ('.type-texto .text-justify','article .text-justify','main .text-justify','.single-texto .text-justify','.type-texto .entry-content','article .entry-content','main .entry-content','article .post-content','main .post-content'):
+                  for node in soup.select(sel):
+                      if node.select('p') and len(node.get_text(' ',strip=True))>=100:
+                          return node
+              return None
           packs=[];pack=None;pos=0;packname=None
           def new_pack():
               global pack,pos,packname
@@ -55,20 +71,30 @@ jobs:
               try:
                   with urlopen(Request(url,headers={'User-Agent':agent}),timeout=30) as res:
                       if urlparse(res.geturl()).netloc!='ciudadseva.com': raise ValueError('Origen inesperado')
-                      soup=BeautifulSoup(res.read(),'html.parser')
+                      payload=res.read()
+                      soup=BeautifulSoup(payload,'html.parser')
               except HTTPError as e:
                   skipped.append({'id':row['id'],'reason':f'HTTP {e.code}'})
                   if e.code in (403,429,503): break
                   continue
               except (URLError,TimeoutError,ValueError) as e:
                   skipped.append({'id':row['id'],'reason':str(e)});continue
-              body=soup.select_one('.type-texto .text-justify')
+              try:
+                  body=locate_body(soup,row)
+              except RuntimeError as e:
+                  skipped.append({'id':row['id'],'reason':str(e)}); break
               if not body:
-                  skipped.append({'id':row['id'],'reason':'sin cuerpo reconocible'});continue
-              note=' '.join(h.get_text(' ',strip=True) for h in soup.select('.type-texto h6'))
+                  misses+=1
+                  if misses<=3:
+                      print('Diagnóstico:',row['id'],'bytes',len(payload),'título esperado',row['title'],'título HTML',soup.title.get_text(' ',strip=True)[:160] if soup.title else '(ninguno)','clases de body',soup.body.get('class',[]) if soup.body else [],'contenedores',[(x.name,x.get('class',[])) for x in soup.select('article,main,.entry-content,.text-justify')][:12],flush=True)
+                  skipped.append({'id':row['id'],'reason':'sin cuerpo reconocible'})
+                  if misses>=3 and not imported: break
+                  continue
+              misses=0
+              note=' '.join(h.get_text(' ',strip=True) for h in soup.select('.type-texto h6,article h6,main h6'))
               if re.search(r'traducci[oó]n|traducido|adaptaci[oó]n|versi[oó]n de',note,re.I):
                   skipped.append({'id':row['id'],'reason':'edición moderna o traducida'});continue
-              for x in body.select('script,style,ins,iframe,aside,sup'):x.decompose()
+              for x in body.select('script,style,ins,iframe,aside,sup,nav,footer,header,.sharedaddy,.wp-block-buttons,.social-share,.related-posts,.comments'):x.decompose()
               ps=[]
               for p in body.select('p'):
                   for br in p.select('br'):br.replace_with('\n')
@@ -86,6 +112,7 @@ jobs:
           if pack:pack.close()
           (out/'manifiesto-clasicos-b02.json').write_text(json.dumps({'selected':len(selected),'imported':len(imported),'works':imported,'skipped':skipped,'packs':packs},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
           print('Candidatos:',len(selected),'Textos recuperados:',len(imported),'Paquetes:',len(packs))
+          if not imported: raise SystemExit('No se pudo extraer ningún texto válido; revisar diagnóstico')
           PY
       - uses: actions/upload-artifact@v4
         if: always()
