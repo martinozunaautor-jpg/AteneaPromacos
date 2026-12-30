@@ -1,4 +1,4 @@
-name: Preparar catálogo literario de Cuentos
+name: Recuperar cuentos adicionales para Drive
 on:
   push:
     branches: [importacion-literatura-cuentos]
@@ -6,66 +6,18 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  inventario:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Instalar parser HTML
-        run: python -m pip install beautifulsoup4==4.12.3
-      - name: Inventariar títulos y enlaces sin importar cuerpos
-        run: |
-          python - <<'PY'
-          from bs4 import BeautifulSoup
-          from urllib.request import Request, urlopen
-          from urllib.parse import urlparse, urljoin
-          from urllib.robotparser import RobotFileParser
-          import json, hashlib, unicodedata, pathlib
-          index='https://ciudadseva.com/indice-alfabetico-cuentos/'
-          agent='AteneaPromacos-CatalogIndex/1.0'
-          robots=RobotFileParser('https://ciudadseva.com/robots.txt')
-          robots.read()
-          if not robots.can_fetch(agent,index): raise SystemExit('El índice no permite recuperación automatizada')
-          req=Request(index,headers={'User-Agent':agent})
-          with urlopen(req,timeout=60) as res:
-              if urlparse(res.geturl()).netloc!='ciudadseva.com': raise ValueError('Origen inesperado')
-              soup=BeautifulSoup(res.read(),'html.parser')
-          def norm(x):
-              return ''.join(c for c in unicodedata.normalize('NFD',x.lower()) if unicodedata.category(c)!='Mn')
-          rows={}
-          excluded=0
-          for a in soup.select('ul.list-unstyled a[href]'):
-              u=urljoin(index,a['href'])
-              p=urlparse(u)
-              if p.netloc!='ciudadseva.com' or not p.path.startswith('/texto/'): continue
-              label=' '.join(a.stripped_strings)
-              if ' - ' not in label: continue
-              title,author=label.rsplit(' - ',1)
-              if 'lopez nieves' in norm(author):
-                  excluded+=1
-                  continue
-              u='https://ciudadseva.com'+p.path.rstrip('/')+'/'
-              rows[u]={'id':'seva-'+hashlib.sha256(u.encode()).hexdigest()[:20],'title':title,'author':author,'category':'Cuentos','sourceUrl':u,'status':'metadata_only'}
-          if len(rows)<7500: raise SystemExit('Índice incompleto: '+str(len(rows)))
-          out=pathlib.Path('resultado');out.mkdir()
-          data={'sourceIndex':index,'excludedLuisLopezNieves':excluded,'count':len(rows),'works':sorted(rows.values(),key=lambda x:(x['title'].casefold(),x['author'].casefold()))}
-          (out/'indice-cuentos.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
-          print('Títulos distintos:',len(rows),'excluidos:',excluded)
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: atenea-indice-cuentos
-          path: resultado/indice-cuentos.json
-          retention-days: 1
   clasicos:
-    needs: inventario
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 90
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: atenea-indice-cuentos
           path: entrada
+          run-id: 52674252271
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Instalar parser HTML
         run: python -m pip install beautifulsoup4==4.12.3
       - name: Preparar obras originales en español de autores clásicos verificados
@@ -77,8 +29,8 @@ jobs:
           from urllib.parse import urlparse
           from urllib.robotparser import RobotFileParser
           import json, hashlib, pathlib, time, unicodedata, re
-          # Sólo autores fallecidos antes de 1931 y originales en español.
-          classic=['Gustavo Adolfo Bécquer','Emilia Pardo Bazán','Rubén Darío','Ricardo Palma','Rafael Barrett','Pedro Antonio de Alarcón','Leopoldo Alas “Clarín”','José Martí','Manuel Payno','Fernán Caballero','Miguel de Cervantes','Juan Manuel','María de Zayas','Baldomero Lillo','Teresa Wilms Montt','Ricardo Güiraldes','Manuel A. Alonso','Juan Valera','José Zorrilla','Vicente Blasco Ibáñez','Javier de Viana','Esteban Echeverría','Manuel Gutiérrez Nájera','Amado Nervo']
+          # Segunda tanda: originales en español, autores clásicos adicionales.
+          classic=["Horacio Quiroga","Miguel de Unamuno","Roberto Arlt","Federico García Lorca","Leopoldo Lugones","Ramón del Valle Inclán","Miguel de Cervantes Saavedra","Felipe Trigo","José Echegaray","Benito Pérez Galdós","Jacinto Benavente","Armando Palacio Valdés","Manuel Díaz Rodríguez","Manuel González Zeledón","Juan Vicente Camacho","Teresa de la Parra","José Antonio Ramos Sucre","Carmen Lyra","Alejandro Tapia y Rivera","César Vallejo","Pedro Emilio Coll","Francisco Pi y Margall","Luis Taboada","Eduardo de Palacio","Augusto d’Halmar","Ricardo Jaimes Freyre","Andrés Eloy Blanco","José de Espronceda","José López Portillo y Rojas","José Victorino Lastarria","Tomás Carrasquilla","Macedonio Fernández","Pablo Palacio","Santiago Dabove","José Rafael Pocaterra","Vicente Huidobro","Alfonso Rodríguez Castelao"]
           def norm(x):
               return ''.join(c for c in unicodedata.normalize('NFD',x.lower()) if unicodedata.category(c)!='Mn')
           classics={norm(x) for x in classic}
@@ -87,13 +39,13 @@ jobs:
           robots=RobotFileParser('https://ciudadseva.com/robots.txt');robots.read()
           delay=max(2,robots.crawl_delay(agent) or 0,robots.crawl_delay('*') or 0)
           out=pathlib.Path('resultado');out.mkdir()
-          selected=[r for r in rows if norm(r['author']) in classics]
+          selected=[r for r in rows if norm(r['author']) in classics and r['sourceUrl']!='https://ciudadseva.com/texto/a-la-deriva/']
           imported=[];skipped=[]
           packs=[];pack=None;pos=0;packname=None
           def new_pack():
               global pack,pos,packname
               if pack: pack.close()
-              packname=f'cuentos-clasicos-{len(packs)+1:03}.txt'
+              packname=f'cuentos-clasicos-b02-{len(packs)+1:03}.txt'
               packs.append(packname);pack=(out/packname).open('wb');pos=0
           for row in selected:
               url=row['sourceUrl']
@@ -132,12 +84,12 @@ jobs:
               pos+=len(b)
               if len(imported)%25==0:print(len(imported),flush=True)
           if pack:pack.close()
-          (out/'manifiesto-clasicos.json').write_text(json.dumps({'selected':len(selected),'imported':len(imported),'works':imported,'skipped':skipped,'packs':packs},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+          (out/'manifiesto-clasicos-b02.json').write_text(json.dumps({'selected':len(selected),'imported':len(imported),'works':imported,'skipped':skipped,'packs':packs},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
           print('Candidatos:',len(selected),'Textos recuperados:',len(imported),'Paquetes:',len(packs))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: atenea-cuentos-clasicos
+          name: atenea-cuentos-clasicos-b02
           path: resultado/
-          retention-days: 1
+          retention-days: 7
