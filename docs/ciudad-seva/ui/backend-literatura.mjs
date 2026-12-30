@@ -1,6 +1,7 @@
 /* Literary catalog: read original public Drive TXT packs, no R2 duplication. */
 let literatureCache=null;
-const litCatalogId='11LSoLn5ntVdPi5VSZg0BoE0DXKCaMx3p';
+const litCatalogIds=['11LSoLn5ntVdPi5VSZg0BoE0DXKCaMx3p','1gLc5sQjjG3LSJZNRqOn1qJEmg9889jjk'];
+const litManifestCache=new Map();
 const litStandalone=['seva-c3b4c4dc70c4d1681370','A la deriva','Horacio Quiroga','Cuentos','1nq4i3fHSqsInZkoqs1WJM4Qws71GcaVa',0,6364,'f16ba7964f7b5affa1fc37b9939c132c8c50b42de6a776964a801b7ffbaddac8'];
 const litPackCache=new Map();
 async function litDriveFile(id,limit,range){
@@ -17,10 +18,14 @@ async function litDriveFile(id,limit,range){
 async function literatureRows(env){
  const now=Date.now();
  if(literatureCache&&now-literatureCache.time<60000)return literatureCache.rows;
- let data;
- try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode((await litDriveFile(litCatalogId,4000000)).bytes))}catch(e){if(literatureCache)return literatureCache.rows;throw e}
- if(!Array.isArray(data.works)||data.works.length>100000)throw Error('Invalid literary catalog');
- const rows=[litStandalone,...data.works.map(w=>[w.id,w.title,w.author,w.category,w.storage?.fileId,w.offsetBytes,w.lengthBytes,w.sha256])];
+ const manifests=await Promise.all(litCatalogIds.map(async id=>{
+   try{
+     const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode((await litDriveFile(id,4000000)).bytes));
+     if(!Array.isArray(data.works)||data.works.length>100000)throw Error('Invalid literary catalog');
+     litManifestCache.set(id,data.works);return data.works;
+   }catch(e){if(litManifestCache.has(id))return litManifestCache.get(id);if(id===litCatalogIds[0])throw e;return []}
+ }));
+ const rows=[litStandalone,...manifests.flat().map(w=>[w.id,w.title,w.author,w.category,w.storage?.fileId,w.offsetBytes,w.lengthBytes,w.sha256])];
  const seen=new Set();
  const clean=rows.filter(r=>/^seva-[a-f0-9]{20}$/.test(r[0])&&typeof r[1]==='string'&&typeof r[2]==='string'&&!r[2].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes('luis lopez nieves')&&r[3]==='Cuentos'&&typeof r[4]==='string'&&/^[A-Za-z0-9_-]{15,100}$/.test(r[4])&&Number.isSafeInteger(r[5])&&r[5]>=0&&Number.isSafeInteger(r[6])&&r[6]>0&&r[5]+r[6]<=2000000&&/^[a-f0-9]{64}$/.test(r[7])&&!seen.has(r[0])&&!!seen.add(r[0]));
  literatureCache={time:now,rows:clean};return clean;
