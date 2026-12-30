@@ -25,3 +25,21 @@
 #ateneaLiteratura .lit-more{margin:10px auto 0;padding:9px 16px;border:1px solid #d6b67188;border-radius:6px;color:#e7c27e}
 @media(max-width:1000px){#ateneaLiteratura .lit-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}#ateneaLiteratura .lit-rail{grid-auto-columns:calc((100% - 3 * 12px)/4)}#ateneaLiteratura .lit-section.is-selected .lit-rail{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){#ateneaLiteratura{padding-top:20px}#ateneaLiteratura .lit-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:24px}#ateneaLiteratura .lit-tab:last-child{grid-column:1/-1}#ateneaLiteratura .lit-tab{min-height:40px;font-size:16px}#ateneaLiteratura .lit-rail{grid-auto-columns:calc((100% - 12px)/2)}#ateneaLiteratura .lit-section.is-selected .lit-rail{grid-template-columns:repeat(2,minmax(0,1fr))}#ateneaLiteratura .lit-card{min-height:113px;padding:12px 8px;gap:8px}#ateneaLiteratura .lit-card strong{font-size:17px}#ateneaLiteratura .lit-card i{font-size:14px}}
+
+#ateneaLiteratura .lit-titlebar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 20px}
+#ateneaLiteratura .lit-titlebar .lit-title{margin:0}
+#ateneaLiteratura .lit-preview-note{font:14px/1.3 Georgia,serif;color:#b8c5d4}
+#ateneaLiteratura .lit-card{cursor:pointer}
+#ateneaLiteratura .lit-card[data-tone="0"]{background:linear-gradient(120deg,#153d49,#0b2536 75%)}
+dialog.lit-preview-dialog{position:fixed;box-sizing:border-box;width:min(460px,calc(100% - 32px));max-width:100%;background:#07192c;color:#fff4df;border:1px solid #e7c27e;border-radius:12px;padding:36px 24px 27px;font-family:Georgia,serif;text-align:center;box-shadow:0 20px 75px #000c}
+dialog.lit-preview-dialog::backdrop{background:#010b18b8}
+dialog.lit-preview-dialog h2{display:block;font:600 28px/1.15 Georgia,serif;margin:8px 0 12px}
+dialog.lit-preview-dialog h2:after{display:none}
+dialog.lit-preview-dialog i{font-size:18px;color:#e7c27e}
+dialog.lit-preview-dialog p{margin:22px 0 0;line-height:1.4;color:#d6deea}
+dialog.lit-preview-dialog .lit-preview-close{position:absolute;top:8px;right:12px;font:27px/1 Arial,sans-serif;color:#e7c27e;padding:4px 8px;border:0}
+
+/* Explicit width prevents the aspect-ratio minimum from overflowing grid tracks. */
+#ateneaLiteratura .lit-card{width:100%;max-width:100%;min-height:112px;aspect-ratio:1.72}
+#ateneaLiteratura .lit-rail{scrollbar-width:none}
+#ateneaLiteratura .lit-rail::-webkit-scrollbar{display:none}
