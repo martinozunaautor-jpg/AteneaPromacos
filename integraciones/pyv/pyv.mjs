@@ -48,6 +48,54 @@ function integratePyV(rows){
 }
 export function patch(h){
  const original=h,changes=[
+ ['<button id="paideia">Paideia</button>','<button id="paideia">Paideia</button><button id="pyv" type="button" title="Principios y Valores">PyV</button>'],
+ ['</style><nav><button id="home"',`
+ #bookDetail button.detailAuthor{background:none;border:0;padding:0;text-align:left;cursor:pointer}
+ #bookDetail button.detailAuthor:hover,#bookDetail button.detailAuthor:focus-visible{text-decoration:underline;text-underline-offset:4px}
+ #pyvCount{margin-left:auto;font:14px Arial;color:#e7c27e;white-space:nowrap}
+ @media(max-width:500px){
+ #libraryCatalog nav:has(#pyv){margin-inline:3vw;gap:0;justify-content:space-between}
+ #libraryCatalog nav:has(#pyv) button{font-size:3.02vw}
+ #libraryCatalog nav:has(#pyv) #saved svg{display:none}
+ #pyvCount{font-size:11px;letter-spacing:1px}
+ #pyvCount:before,#pyvCount:after{display:none!important}
+ .bar:has(#pyvCount) h2{white-space:nowrap;font-size:clamp(17px,5vw,21px)}
+ }
+ </style><nav><button id="home"`],
+ [" if(mode==='paideia'){",` if(mode==='pyv'){
+  $('#jump').hidden=true
+  const group=axes.genres.get('PyV · Principios y Valores')
+  if(!group){
+    main.append(el('p',pyvFailed?'No se pudo cargar la colección.':'Cargando Principios y Valores…'))
+    if(pyvFailed)main.append(action('Reintentar',()=>location.reload()))
+    return
+  }
+  const items=group.filter(matches)
+  if(!items.length){main.append(el('p','No hay coincidencias.'));return}
+  shelf('Principios y Valores',items,true)
+  const count=el('small',items.length+(items.length===1?' ficha':' fichas'));count.id='pyvCount'
+  main.querySelector('.bar').append(count)
+  return
+ }
+ if(mode==='paideia'){`],
+ ["let selected='',previousY=0","let pyvFailed=false;let selected='',previousY=0"],
+ ["author=detailNode('p',b.a,'detailAuthor')","author=detailNode(b.author&&axes.authors.has(b.author)?'button':'p',b.a,'detailAuthor')"],
+ [" title.id='detailTitle';intro.append(title,author,meta)",` if(author.tagName==='BUTTON'){
+   author.type='button'
+   author.title='Ver todas las obras de '+b.author
+   author.onclick=()=>{
+     closeDetail()
+     clearTimeout(searchTimer)
+     mode='authors';theme=q.value='';selected=b.author;depth=10
+     history.pushState(locationState(),'',location.pathname+location.search)
+     render()
+     main.scrollIntoView({block:'start',behavior:'instant'})
+     main.querySelector('.lit-author-back')?.focus({preventScroll:true})
+   }
+ }
+ title.id='detailTitle';intro.append(title,author,meta)`],
+ ["if(section==='authors'&&target&&!activeAuthor)requested=target;","if(section==='authors'&&target&&activeAuthor!==resolveName(target))requested=target;"],
+
  ["async function pdfBook(raw){","async function pdfBook(raw,remoteSignal){"],
  ["const doc=await engine.getDocument({data:new Uint8Array(raw),isEvalSupported:false,useWasm:false,useWorkerFetch:false}).promise;",`const source=remoteSignal?{url:raw,disableStream:true,disableAutoFetch:true,rangeChunkSize:2097152}:{data:new Uint8Array(raw)};
  const task=engine.getDocument({...source,isEvalSupported:false,useWasm:false,useWorkerFetch:false});
@@ -70,7 +118,7 @@ export function patch(h){
  [" fetch('/colecciones.json').then("," let pyvSpanish; const pyvCollection=fetch('/colecciones.json').then("],
  [" loadSpanish().finally(startInternational)"," pyvSpanish=loadSpanish().finally(startInternational)"],
  ["}).catch(()=>main.textContent='No se pudo cargar el catálogo. Volvé a abrir la página.')",
- " Promise.allSettled([pyvShelf,pyvCollection]).then(()=>pyvSpanish).catch(()=>{}).then(()=>fetch('/api/pyv')).then(r=>r.json()).then("+integratePyV.toString()+").catch(e=>console.warn('PyV',e))\n}).catch(()=>main.textContent='No se pudo cargar el catálogo. Volvé a abrir la página.')"],
+ " Promise.allSettled([pyvShelf,pyvCollection]).then(()=>pyvSpanish).catch(()=>{}).then(()=>fetch('/api/pyv')).then(r=>r.json()).then("+integratePyV.toString()+").catch(e=>{console.warn('PyV',e);pyvFailed=true;if(mode==='pyv')render()})\n}).catch(()=>main.textContent='No se pudo cargar el catálogo. Volvé a abrir la página.')"],
  [" let author=b.a.trim()"," if(b.pyvTags){tags.clear();for(const tag of b.pyvTags)tags.add(tag)}\n let author=b.a.trim()"],
  ["const year=(b.unipe","const year=b.pyvYear||(b.unipe"],
  [" const select=detailNode('select','','detailEdition');"," for(const x of b.pyvEditions||[])editions.push({label:x.source+' · PDF',value:x})\n const select=detailNode('select','','detailEdition');"],
