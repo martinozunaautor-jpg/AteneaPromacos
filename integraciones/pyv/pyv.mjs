@@ -52,14 +52,10 @@ export function patch(h){
  ['</style><nav><button id="home"',`
  #bookDetail button.detailAuthor{background:none;border:0;padding:0;text-align:left;cursor:pointer}
  #bookDetail button.detailAuthor:hover,#bookDetail button.detailAuthor:focus-visible{text-decoration:underline;text-underline-offset:4px}
- #pyvCount{margin-left:auto;font:14px Arial;color:#e7c27e;white-space:nowrap}
  @media(max-width:500px){
  #libraryCatalog nav:has(#pyv){margin-inline:3vw;gap:0;justify-content:space-between}
  #libraryCatalog nav:has(#pyv) button{font-size:3.02vw}
  #libraryCatalog nav:has(#pyv) #saved svg{display:none}
- #pyvCount{font-size:11px;letter-spacing:1px}
- #pyvCount:before,#pyvCount:after{display:none!important}
- .bar:has(#pyvCount) h2{white-space:nowrap;font-size:clamp(17px,5vw,21px)}
  }
  </style><nav><button id="home"`],
  [" if(mode==='paideia'){",` if(mode==='pyv'){
@@ -73,8 +69,7 @@ export function patch(h){
   const items=group.filter(matches)
   if(!items.length){main.append(el('p','No hay coincidencias.'));return}
   shelf('Principios y Valores',items,true)
-  const count=el('small',items.length+(items.length===1?' ficha':' fichas'));count.id='pyvCount'
-  main.querySelector('.bar').append(count)
+  main.querySelector('.bar').removeAttribute('aria-label')
   return
  }
  if(mode==='paideia'){`],
