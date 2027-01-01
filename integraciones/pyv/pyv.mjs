@@ -12,9 +12,17 @@ function integratePyV(rows){
    titles.set(sig(a)+'|'+clean(t),id)
  }
  for(const [s,n] of [['la razon de mi vida duarte de peron maria eva',2],['manual de zonceras argentinas bolsillo jauretche arturo m',157],['del poder al exilio peron juan domingo',29],['toponimia patagonica de etimologia araucana peron juan domingo',19]])aliases.set(s,9100000+n)
+   const variants={
+     'el poema del robot': [177,'leopoldo marechal'],
+     'merechal leopoldo el banquete de severo arcangelo':[175,'leopoldo marechal'],
+     'el derecho y la soberania argentina':[120,'arturo e sampay'],
+     'los profetas del odio y la yapa primera parte los profetas del odio':[151,'arturo jauretche'],
+     'apuntes de historia militar':[28,'mayo peron']
+   }
  for(const b of books){
    const t=clean(b.t||''), a=sig(b.author||b.a)
-   const id=aliases.get(t)||aliases.get(t.replace(/ (19|20)\d\d$/,''))||aliases.get(clean((b.t||'').split(' -- ').slice(0,2).join(' ')))||(names.has(a)&&titles.get(a+'|'+t))
+   const variant=variants[t]
+   const id=(variant&&variant[1]===a&&9100000+variant[0])||aliases.get(t)||aliases.get(t.replace(/ (19|20)\d\d$/,''))||aliases.get(clean((b.t||'').split(' -- ').slice(0,2).join(' ')))||(names.has(a)&&titles.get(a+'|'+t))
    if(id&&(!matches.has(id)||matches.get(id).downloadOnly))matches.set(id,b)
  }
  for(const [id,t,a,genres,year,sources] of rows){
@@ -26,6 +34,8 @@ function integratePyV(rows){
      const name=known.get(sig(a))||a
      if(sig(b.author)!==sig(a)){
        if(!axes.authors.get(name)?.includes(b))add(axes.authors,name,b)
+       const prior=axes.authors.get(b.author)
+       if(prior){const at=prior.indexOf(b);if(at>=0)prior.splice(at,1);if(!prior.length)axes.authors.delete(b.author)}
        b.a=name;b.author=name
      }
      b.search+=' '+norm([t,a,...tags].join(' '))
@@ -38,6 +48,24 @@ function integratePyV(rows){
 }
 export function patch(h){
  const original=h,changes=[
+ ["async function pdfBook(raw){","async function pdfBook(raw,remoteSignal){"],
+ ["const doc=await engine.getDocument({data:new Uint8Array(raw),isEvalSupported:false,useWasm:false,useWorkerFetch:false}).promise;",`const source=remoteSignal?{url:raw,disableStream:true,disableAutoFetch:true,rangeChunkSize:2097152}:{data:new Uint8Array(raw)};
+ const task=engine.getDocument({...source,isEvalSupported:false,useWasm:false,useWorkerFetch:false});
+ const cancel=()=>task.destroy().catch(()=>{});
+ remoteSignal?.addEventListener('abort',cancel,{once:true});
+ let doc;
+ try{doc=await task.promise}finally{remoteSignal?.removeEventListener('abort',cancel)}`],
+ ["  let blob=local,cache",`  let blob=local,cache,book
+  if(!local&&b.pyvTags&&b.direct==='/api/pyv/128'){
+   note.textContent='Abriendo por páginas…'
+   book=await pdfBook(b.direct,signal)
+   requireActive(signal)
+   copy=b.direct+'?descarga=1';el('savePDF').disabled=false
+  }else{`],
+ ["  const book=await archiveBook(await blob.arrayBuffer()", "  book=await archiveBook(await blob.arrayBuffer()"],
+ ["  if(signal.aborted||token!==version){book.close", "  }\n  if(signal.aborted||token!==version){book.close"],
+ ["function savePDF(){", "function savePDF(){\n if(typeof copy==='string'){const link=document.createElement('a');link.href=copy;link.download=works[kind].name+'.pdf';link.click();return}"],
+
  [" loadExtraShelf().catch("," const pyvShelf=loadExtraShelf().catch("],
  [" fetch('/colecciones.json').then("," let pyvSpanish; const pyvCollection=fetch('/colecciones.json').then("],
  [" loadSpanish().finally(startInternational)"," pyvSpanish=loadSpanish().finally(startInternational)"],
@@ -69,8 +97,13 @@ export function extend(base,{rows,refs}){
    if(u.searchParams.has('view'))return Response.redirect(viewer,302)
    const download=doc?'https://docs.google.com/document/d/'+id+'/export?format=pdf':'https://drive.usercontent.google.com/download?export=download&confirm=t&id='+id
    try{
-     const r=await fetch(download,{method:req.method,signal:AbortSignal.timeout(60000)})
-     if(r.ok&&/application\/(pdf|octet-stream)/i.test(r.headers.get('content-type')||''))return new Response(r.body,{headers:{'Content-Type':'application/pdf','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store','Content-Disposition':(u.searchParams.has('descarga')?'attachment':'inline')+'; filename="PyV-'+n+'.pdf"'}})
+     const ranged=n==='128'&&!u.searchParams.has('descarga')
+     const range=ranged&&req.headers.get('Range')
+     if(range&&!/^bytes=\d+-\d*$/.test(range))return new Response(null,{status:416})
+     const r=await fetch(download,{method:req.method,headers:range?{Range:range}:{},signal:AbortSignal.timeout(60000)})
+     const part=r.headers.get('Content-Range')
+     if(range&&(!part||r.status!==206)){await r.body?.cancel();return new Response(null,{status:502})}
+     if(r.ok&&/application\/(pdf|octet-stream)/i.test(r.headers.get('content-type')||''))return new Response(r.body,{status:r.status,headers:{...(ranged?{'Accept-Ranges':'bytes'}:{}),...(part?{'Content-Range':part}:{}),'Content-Type':'application/pdf','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store','Content-Disposition':(u.searchParams.has('descarga')?'attachment':'inline')+'; filename="PyV-'+n+'.pdf"'}})
      await r.body?.cancel()
    }catch{}
    return u.searchParams.has('descarga')?Response.redirect(viewer,302):new Response(null,{status:503})
