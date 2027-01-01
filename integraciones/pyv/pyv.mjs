@@ -48,15 +48,13 @@ function integratePyV(rows){
 }
 export function patch(h){
  const original=h,changes=[
- ['<button id="paideia">Paideia</button>','<button id="paideia">Paideia</button><button id="pyv" type="button" title="Principios y Valores">PyV</button>'],
+ ['</nav><div id="jump"','</nav><nav class="collections" aria-label="Colecciones"><button id="pyv" type="button" title="Principios y Valores">PyV</button></nav><div id="jump"'],
  ['</style><nav><button id="home"',`
  #bookDetail button.detailAuthor{background:none;border:0;padding:0;text-align:left;cursor:pointer}
  #bookDetail button.detailAuthor:hover,#bookDetail button.detailAuthor:focus-visible{text-decoration:underline;text-underline-offset:4px}
- @media(max-width:500px){
- #libraryCatalog nav:has(#pyv){margin-inline:3vw;gap:0;justify-content:space-between}
- #libraryCatalog nav:has(#pyv) button{font-size:3.02vw}
- #libraryCatalog nav:has(#pyv) #saved svg{display:none}
- }
+ #libraryCatalog nav.collections{justify-content:flex-start;column-gap:24px}
+ #libraryCatalog nav.collections button{padding:10px 0 9px}
+ @media(max-width:340px){#libraryCatalog nav.collections{margin-inline:8px}}
  </style><nav><button id="home"`],
  [" if(mode==='paideia'){",` if(mode==='pyv'){
   $('#jump').hidden=true
